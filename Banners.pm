@@ -115,11 +115,25 @@ sub _update_config_flag {
 sub _render_banner_html {
     my ($banner, $idioma) = @_;
     
+    # Atributos data para tracking automático
+    my $data_attrs = qq(data-banner-id="$banner->{IDBAN}" data-client-id="$banner->{CLIENTE}" data-position="banner-main");
+    
     if ($banner->{ENLACE} eq "") {
-        print qq(<a href="empresa.cgi?cliente=$banner->{CLIENTE}&i=$idioma&c=BANNERS_CLICKS&utm_source=web&utm_medium=banner&utm_campaign=$banner->{EMPRESA}"><img src="../banners/$banner->{ARCHIVO}" alt="$banner->{EMPRESA}" width="100%"></a><p>);
+        print qq(<a href="empresa.cgi?cliente=$banner->{CLIENTE}&i=$idioma&c=BANNERS_CLICKS&utm_source=web&utm_medium=banner&utm_campaign=$banner->{EMPRESA}" onclick="VetasAnalytics.trackBannerClick($banner->{IDBAN}, $banner->{CLIENTE}, '', 'internal'); return true;"><img src="../banners/$banner->{ARCHIVO}" alt="$banner->{EMPRESA}" width="100%" $data_attrs></a><p>);
     } else {
-        print qq(<a href="banner_ir.cgi?web=$banner->{ENLACE}&cliente=$banner->{CLIENTE}&i=$idioma&c=BANNERS_CLICKS"><img src="../banners/$banner->{ARCHIVO}" alt="$banner->{EMPRESA}" width="100%"></a><p>);
+        print qq(<a href="$banner->{ENLACE}" onclick="VetasAnalytics.trackBannerClick($banner->{IDBAN}, $banner->{CLIENTE}, '$banner->{ENLACE}', 'external'); return true;" target="_blank"><img src="../banners/$banner->{ARCHIVO}" alt="$banner->{EMPRESA}" width="100%" $data_attrs></a><p>);
     }
+    
+    # JavaScript inline para trackear impresión cuando el banner es visible
+    print qq(
+    <script>
+      (function() {
+        if (typeof VetasAnalytics !== 'undefined') {
+          VetasAnalytics.trackBannerImpression($banner->{IDBAN}, $banner->{CLIENTE}, 'banner-main');
+        }
+      })();
+    </script>
+    );
 }
 
 sub contarbanner {

@@ -17,6 +17,7 @@ my $cgi = CGI->new;
 # Obtener parámetros del formulario
 my $email = $cgi->param('email') || '';
 my $nombre = $cgi->param('nombre') || '';
+my $web = $cgi->param('web') || '';
 my $idioma = $cgi->param('idioma') || 'es';
 my $recaptcha_response = $cgi->param('g-recaptcha-response') || '';
 
@@ -62,7 +63,7 @@ if ($existe) {
 }
 
 # Insertar nuevo suscriptor
-my $id_insertado = insertar_suscriptor($dbh, $email, $nombre, $idioma);
+my $id_insertado = insertar_suscriptor($dbh, $email, $nombre, $web, $idioma);
 
 if ($id_insertado) {
     # Enviar email de bienvenida (opcional - implementar después)
@@ -139,16 +140,16 @@ sub verificar_email_existente {
 }
 
 sub insertar_suscriptor {
-    my ($dbh, $email, $nombre, $idioma) = @_;
+    my ($dbh, $email, $nombre, $web, $idioma) = @_;
     
     my $sth = $dbh->prepare(
-        "INSERT INTO SUSCRIPTORES (EMAIL, NOMBRE, IDIOMA, FECHA, ACTIVO, IP) 
-         VALUES (?, ?, ?, NOW(), 1, ?)"
+        "INSERT INTO SUSCRIPTORES (EMAIL, NOMBRE, WEB, IDIOMA, FECHA, ACTIVO, IP) 
+         VALUES (?, ?, ?, ?, NOW(), 1, ?)"
     );
     
     my $ip = $ENV{REMOTE_ADDR} || '';
     
-    my $success = $sth->execute($email, $nombre, $idioma, $ip);
+    my $success = $sth->execute($email, $nombre, $web, $idioma, $ip);
     
     if ($success) {
         return $dbh->last_insert_id(undef, undef, 'SUSCRIPTORES', 'ID');

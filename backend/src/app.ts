@@ -6,6 +6,9 @@ import { notFoundHandler } from './middlewares/notFoundHandler';
 
 // Importar rutas
 import healthRoutes from './routes/health.routes';
+import analyticsRoutes from './routes/analytics.routes';
+import analyticsReportsRoutes from './routes/analytics-reports.routes';
+import holaMundoRoutes from './routes/holamundo.routes';
 
 class App {
   public app: Application;
@@ -47,6 +50,9 @@ class App {
 
     // Rutas de la aplicación
     this.app.use('/api/health', healthRoutes);
+    this.app.use('/api/analytics', analyticsRoutes);
+    this.app.use('/api/analytics/reports', analyticsReportsRoutes);
+    this.app.use('/api/holamundo', holaMundoRoutes);
     
     // Aquí irán las demás rutas
     // this.app.use('/api/empresas', empresaRoutes);

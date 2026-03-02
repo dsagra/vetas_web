@@ -16,7 +16,7 @@ elsif ($sitio eq "guia")
         }
 elsif ($sitio eq "altaguia")
         {
-        print "Location: https://www.vetas.com/guia/carga_rubros_paso1.cgi?i=es\n\n";
+        print "Location: https://www.vetas.com/guia/register-company.cgi?i=es\n\n";
         }
 elsif ($sitio eq "interguia")
         {
