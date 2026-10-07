@@ -1,0 +1,91 @@
+---
+// Popup que invita a crear una cuenta (Google) a quien todavía no tiene una. Se decide del todo en el
+// navegador: recién al cargar la página se sabe si hay sesión (GET /api/auth/me, igual que CuentaWidget) y
+// si ya se descartó antes (localStorage). No aparece en el panel de anunciantes (Base solo lo incluye
+// cuando chrome=true, ver layouts/Base.astro) ni se le muestra dos veces a quien ya es cuenta.
+import type { Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const googleClientId = process.env.GOOGLE_CLIENT_ID ?? import.meta.env.GOOGLE_CLIENT_ID ?? '';
+
+const TEXTOS: Record<Lang, { tituloPre: string; bajada: string; beneficios: string[]; ahoraNo: string; cerrar: string }> = {
+  es: {
+    tituloPre: 'Sumate a la comunidad',
+    bajada: 'Creá tu cuenta gratis con Google, en un clic:',
+    beneficios: ['Guía Maderera: empresas y productos de toda Latinoamérica', 'La revista VETAS digital y todas sus ediciones', 'Noticias, notas técnicas y cobertura de ferias'],
+    ahoraNo: 'Ahora no',
+    cerrar: 'Cerrar',
+  },
+  en: {
+    tituloPre: 'Join the community',
+    bajada: 'Create your free account with Google, in one click:',
+    beneficios: ['Wood Directory: companies and products across Latin America', 'The VETAS digital magazine and every issue', 'News, technical articles and fair coverage'],
+    ahoraNo: 'Not now',
+    cerrar: 'Close',
+  },
+  br: {
+    tituloPre: 'Junte-se à comunidade',
+    bajada: 'Crie sua conta grátis com o Google, em um clique:',
+    beneficios: ['Guia Madeireiro: empresas e produtos de toda a América Latina', 'A revista VETAS digital e todas as edições', 'Notícias, matérias técnicas e cobertura de feiras'],
+    ahoraNo: 'Agora não',
+    cerrar: 'Fechar',
+  },
+};
+const t = TEXTOS[lang];
+const data = { api: origin, googleClientId, lang, labels: t };
+---
+<div class="reg-popup" id="reg-popup" hidden>
+  <div class="reg-popup-backdrop" id="reg-popup-backdrop"></div>
+  <div class="reg-popup-card" role="dialog" aria-modal="true" aria-labelledby="reg-popup-titulo">
+    <button class="reg-popup-cerrar" type="button" id="reg-popup-cerrar" aria-label={t.cerrar}>✕</button>
+    <h2 id="reg-popup-titulo">
+      {t.tituloPre} <img class="reg-popup-logo" src="https://www.vetas.com/images/vetaslogo.png" alt="VETAS" width="100" height="31" />
+    </h2>
+    <p class="reg-popup-bajada">{t.bajada}</p>
+    <ul class="reg-popup-beneficios">
+      {t.beneficios.map((b) => <li>{b}</li>)}
+    </ul>
+    <div id="reg-popup-google"></div>
+    <button class="reg-popup-ahora-no" type="button" id="reg-popup-ahora-no">{t.ahoraNo}</button>
+  </div>
+</div>
+
+<script type="application/json" id="reg-popup-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+<script>import '../scripts/registro-popup.ts';</script>
+
+<style>
+  /* [hidden] por sí solo (regla del navegador) pierde contra cualquier display de acá con la misma
+     especificidad — por eso el display va condicionado a :not([hidden]), para que ocultar/mostrar con
+     JS (popup.hidden = true/false) funcione de verdad en los dos sentidos. */
+  .reg-popup[hidden] { display: none; }
+  .reg-popup:not([hidden]) { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .reg-popup-backdrop { position: absolute; inset: 0; background: rgba(20, 40, 27, 0.55); }
+  .reg-popup-card {
+    position: relative; background: #fff; border-radius: 14px; padding: 32px 28px 24px; max-width: 360px; width: 100%;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); text-align: center;
+  }
+  .reg-popup-cerrar {
+    position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; border: none;
+    background: var(--paper); color: var(--ink-soft); cursor: pointer; font-size: 0.85rem; line-height: 1;
+  }
+  .reg-popup-cerrar:hover { background: #e2e7dc; }
+  .reg-popup-card h2 {
+    font-family: var(--serif); font-weight: 600; font-size: 1.3rem; color: var(--ink); margin: 0 0 8px;
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 8px; line-height: 1.2;
+  }
+  .reg-popup-logo { display: inline-block; vertical-align: middle; }
+  .reg-popup-bajada { font-size: 0.9rem; color: var(--ink-soft); margin: 0 0 14px; }
+  .reg-popup-beneficios { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 9px; text-align: left; }
+  .reg-popup-beneficios li { position: relative; padding-left: 24px; font-size: 0.86rem; color: var(--ink); line-height: 1.4; }
+  .reg-popup-beneficios li::before { content: '✓'; position: absolute; left: 0; color: var(--brand); font-weight: 700; }
+  #reg-popup-google { display: flex; justify-content: center; margin-bottom: 12px; min-height: 40px; }
+  .reg-popup-ahora-no { background: none; border: none; color: var(--ink-soft); font-size: 0.82rem; cursor: pointer; text-decoration: underline; padding: 4px; }
+  .reg-popup-ahora-no:hover { color: var(--ink); }
+
+  @media (max-width: 420px) { .reg-popup-card { padding: 26px 20px 18px; } }
+</style>

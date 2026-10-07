@@ -1,0 +1,117 @@
+---
+import Base from '../layouts/Base.astro';
+import NewsCard from './NewsCard.astro';
+import Pagination from './Pagination.astro';
+import RegistroCta from './RegistroCta.astro';
+import BannerSlot from './BannerSlot.astro';
+import type { IndexResult } from '../lib/pages';
+import { getBanners, type BannerElegido } from '../lib/api';
+import { STRINGS, NEWS_BASE, formatDate, type Lang } from '../lib/i18n';
+import { noticiaUrl } from '../lib/urls';
+
+interface Props {
+  lang: Lang;
+  result: IndexResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+
+const page = result.status === 'ok' ? result.pagination.page : 1;
+const canonicalPath = page > 1 ? `${NEWS_BASE[lang]}?page=${page}` : NEWS_BASE[lang];
+const alternates = { es: NEWS_BASE.es, en: NEWS_BASE.en, br: NEWS_BASE.br };
+
+const items = result.status === 'ok' ? result.items : [];
+const lead = page === 1 ? items[0] : undefined;
+const rest = lead ? items.slice(1) : items;
+
+// Igual que hacía listadonoticias.cgi (banne(174) varias veces): una fila de 3 banners cada 6 notas.
+const cantidadFilas = rest.length > 0 ? Math.floor((rest.length - 1) / 6) + 1 : 0;
+let bannersFilas: (BannerElegido | null)[][] = Array.from({ length: cantidadFilas }, () => []);
+if (cantidadFilas > 0) {
+  try {
+    const items3 = Array.from({ length: cantidadFilas * 3 }, () => ({ posicion: 'cuerpo' as const, ancho: 174 }));
+    const elegidos = (await getBanners(items3, lang)) ?? [];
+    bannersFilas = Array.from({ length: cantidadFilas }, (_, i) => elegidos.slice(i * 3, i * 3 + 3));
+  } catch (err) {
+    console.error('NewsIndexView: no se pudieron elegir los banners:', err);
+  }
+}
+
+const jsonLd = items.length > 0 && {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: t.newsTitle,
+  description: t.newsDescription,
+  url: `https://www.vetas.com${canonicalPath}`,
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: items.map((n, i) => ({
+      '@type': 'ListItem',
+      position: (page - 1) * (result.status === 'ok' ? result.pagination.limit : 9) + i + 1,
+      url: `https://www.vetas.com${noticiaUrl(lang, n.id, n.titulo)}`,
+      name: n.titulo,
+    })),
+  },
+};
+---
+<Base
+  lang={lang}
+  title={page > 1 ? `${t.newsTitle} (${t.page.toLowerCase()} ${page})` : t.newsTitle}
+  description={t.newsDescription}
+  canonicalPath={canonicalPath}
+  alternates={alternates}
+  noindex={result.status === 'error'}
+>
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+  <div class="wrap listing">
+    <!-- Título oculto a la vista: se mantiene para buscadores y lectores de pantalla -->
+    <h1 class="sr-only">{t.newsTitle}</h1>
+
+    {result.status === 'error' && (
+      <div class="state">
+        <h2>{t.errorTitle}</h2>
+        <p>{t.errorText}</p>
+      </div>
+    )}
+
+    {lead && (
+      <article class="lead">
+        <a class="lead-media" href={noticiaUrl(lang, lead.id, lead.titulo)} tabindex="-1" aria-hidden="true">
+          <img src={lead.imagen} alt="" width="960" height="640" loading="eager" fetchpriority="high" decoding="async"
+            onerror="this.closest('.lead-media').classList.add('is-empty');this.remove()" />
+        </a>
+        <div class="lead-panel">
+          <time class="lead-date" datetime={lead.fecha ?? undefined}>{formatDate(lead.fecha, lang)}</time>
+          <h2 class="lead-title"><a href={noticiaUrl(lang, lead.id, lead.titulo)}>{lead.titulo}</a></h2>
+          <p class="lead-text">{lead.copete}</p>
+          <a class="lead-link" href={noticiaUrl(lang, lead.id, lead.titulo)}>{t.readMore}</a>
+        </div>
+      </article>
+    )}
+
+    {rest.length > 0 && (
+      <section aria-label={t.latest}>
+        {Array.from({ length: cantidadFilas }, (_, fila) => (
+          <>
+            <div class="grid">
+              {rest.slice(fila * 6, fila * 6 + 6).map((n, i) => (
+                <NewsCard noticia={n} lang={lang} priority={!lead && fila === 0 && i < 3} />
+              ))}
+            </div>
+            {bannersFilas[fila]?.some((b) => b) && (
+              <div class="banner-row">
+                {bannersFilas[fila].map((b) => <BannerSlot lang={lang} banner={b} />)}
+              </div>
+            )}
+          </>
+        ))}
+      </section>
+    )}
+
+    {result.status === 'ok' && (
+      <Pagination lang={lang} basePath={NEWS_BASE[lang]} page={page} totalPages={result.pagination.totalPages} />
+    )}
+
+    <RegistroCta lang={lang} origen="noticias" />
+  </div>
+</Base>

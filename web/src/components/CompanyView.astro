@@ -1,0 +1,400 @@
+---
+import Base from '../layouts/Base.astro';
+import RegistroCta from './RegistroCta.astro';
+import '../styles/company.css';
+import type { CompanyResult } from '../lib/pages';
+import { empresaUrl } from '../lib/pages';
+import { STRINGS, COMPANY_BASE, NEWS_BASE, formatDate, legacyUrl, type Lang } from '../lib/i18n';
+import { noticiaUrl, truncate } from '../lib/urls';
+import type { RedId } from '../lib/api';
+import facebookIcon from '../assets/icons/facebook-f.svg?raw';
+import instagramIcon from '../assets/icons/instagram.svg?raw';
+import youtubeIcon from '../assets/icons/youtube.svg?raw';
+import linkedinIcon from '../assets/icons/linkedin-in.svg?raw';
+import tiktokIcon from '../assets/icons/tiktok.svg?raw';
+import twitterIcon from '../assets/icons/twitter.svg?raw';
+
+// Nombre de cada red (siempre igual, es un nombre propio) y su ícono, extraído de Font Awesome
+// (los mismos SVG que ya usa el pie de página, para que el estilo sea consistente en todo el sitio).
+const REDES: Record<RedId, { nombre: string; icono: string }> = {
+  facebook: { nombre: 'Facebook', icono: facebookIcon },
+  instagram: { nombre: 'Instagram', icono: instagramIcon },
+  youtube: { nombre: 'YouTube', icono: youtubeIcon },
+  linkedin: { nombre: 'LinkedIn', icono: linkedinIcon },
+  tiktok: { nombre: 'TikTok', icono: tiktokIcon },
+  twitter: { nombre: 'X / Twitter', icono: twitterIcon },
+};
+
+interface Props {
+  lang: Lang;
+  result: CompanyResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const c = t.company;
+const f = c.form;
+
+const empresa = result.status === 'ok' ? result.empresa : null;
+const preview = result.status === 'ok' && result.preview;
+const nomenu = result.status === 'ok' && result.nomenu;
+
+// En producción la API está en el mismo dominio; solo en pruebas locales hace falta indicar dónde está
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const recaptchaSiteKey = process.env.RECAPTCHA_SITE_KEY ?? '6LdMFXAUAAAAAB_UlEC3ioDMoEWycTTHiv4Zdavv';
+
+const canonicalPath = empresa ? empresaUrl(lang, empresa.id, empresa.nombre) : COMPANY_BASE[lang];
+const alternates = empresa
+  ? { es: empresaUrl('es', empresa.id, empresa.nombre), en: empresaUrl('en', empresa.id, empresa.nombre), br: empresaUrl('br', empresa.id, empresa.nombre) }
+  : undefined;
+
+const activo = !!empresa?.activo;
+const lugar = empresa ? [empresa.ciudad, empresa.pais].filter(Boolean).join(', ') : '';
+const primeraImagen = empresa ? (empresa.productos[0]?.imagen ?? empresa.hero.slider[0] ?? empresa.logo) : undefined;
+const descripcionCorta = empresa && empresa.descripcion[0] ? truncate(empresa.descripcion[0], 160) : undefined;
+const title = empresa ? `${empresa.nombre}${lugar ? ` - ${lugar}` : ''}` : c.inactiveTitle;
+const apiIr = (id: number) => `${origin}/api/empresas/${id}/ir/web?i=${lang}`;
+
+const heroSlides = empresa?.hero.slider ?? [];
+const rubrosTop = empresa?.rubros.slice(0, 6) ?? [];
+const mapaSrc = empresa?.ubicacion && empresa.ubicacion.lat !== null && empresa.ubicacion.lon !== null
+  ? `https://maps.google.com/maps?q=${empresa.ubicacion.lat},${empresa.ubicacion.lon}&z=13&output=embed`
+  : null;
+const rutaHref = (u: { lat: number | null; lon: number | null; texto: string }) =>
+  u.lat !== null && u.lon !== null
+    ? `https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.texto)}`;
+
+const jsonLd = empresa && activo && !preview
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: empresa.nombre,
+      url: `https://www.vetas.com${canonicalPath}`,
+      logo: empresa.logo,
+      ...(empresa.contacto.telefono ? { telephone: empresa.contacto.telefono.texto } : {}),
+      ...(empresa.contacto.redes.length ? { sameAs: empresa.contacto.redes.map((r) => r.href) } : {}),
+      ...(empresa.ubicacion ? { address: { '@type': 'PostalAddress', streetAddress: empresa.ubicacion.texto, addressCountry: empresa.pais } } : {}),
+    }
+  : null;
+
+const data = empresa && activo
+  ? {
+      id: empresa.id,
+      lang,
+      api: origin,
+      count: origin === '',
+      siteKey: recaptchaSiteKey,
+      labels: {
+        viewCatalog: c.viewCatalog,
+        more: c.more,
+        less: c.less,
+        viewVideo: c.viewVideo,
+        close: c.close,
+        playVideo: c.playVideo,
+        selectCountry: f.selectCountry,
+        sending: f.sending,
+        send: f.send,
+        success: f.success,
+        errorGeneric: f.errorGeneric,
+        errorCaptcha: f.errorCaptcha,
+        errorTooMany: f.errorTooMany,
+        errorUnavailable: f.errorUnavailable,
+        required: f.required,
+      },
+      productos: empresa.productos.map((p) => ({ imagen: p.imagen, rubro: p.rubro, descripcion: p.descripcion, video: p.video, catalogo: p.catalogo })),
+    }
+  : null;
+
+const icon = (d: string) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  pin: icon('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
+  globe: icon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+  phone: icon('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
+  wa: icon('<path d="M3 21l1.6-4.6A8.5 8.5 0 1 1 8 19.5L3 21z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2L9 8.5z"/>'),
+  mail: icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+  play: '<svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.2.2 34 .2 34 .2S12.8.2 7.5 1.7a8.5 8.5 0 0 0-6 6C0 13 0 24 0 24s0 11 1.5 16.3a8.5 8.5 0 0 0 6 6C12.8 47.8 34 47.8 34 47.8s21.2 0 26.5-1.5a8.5 8.5 0 0 0 6-6C68 35 68 24 68 24s0-11-1.5-16.3z" fill="#14281b" fill-opacity=".85"/><path d="M27 34V14l18 10z" fill="#fff"/></svg>',
+  prev: icon('<path d="M15 5l-7 7 7 7"/>'),
+  next: icon('<path d="M9 5l7 7-7 7"/>'),
+  close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
+};
+---
+<Base
+  lang={lang}
+  title={title}
+  description={descripcionCorta}
+  image={primeraImagen}
+  canonicalPath={canonicalPath}
+  alternates={alternates}
+  hreflang={false}
+  section="none"
+  chrome={!nomenu}
+  noindex={!activo || preview}
+>
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+
+  {empresa ? (
+    <article class="co">
+      {preview && !empresa.activo && <p class="co-notice">{c.previewNotice}</p>}
+
+      <header class="wrap co-head">
+        <div class="co-card">
+          {activo && (
+            <div class="co-logo"><img src={empresa.logo} alt="" width="148" height="84" onerror="this.parentElement.remove()" /></div>
+          )}
+          <div class="co-id">
+            <h1 class="co-name">{empresa.nombre}</h1>
+            {lugar && <p class="co-place"><Fragment set:html={I.pin} /><span>{lugar}</span></p>}
+            {rubrosTop.length > 0 && (
+              <ul class="co-chips" aria-label={c.products}>
+                {rubrosTop.map((r) => <li><a class="co-chip" href="#productos" data-rubro={r.id}>{r.nombre}</a></li>)}
+              </ul>
+            )}
+          </div>
+          {activo && (
+            <div class="co-cta">
+              {empresa.contacto.web && (
+                <a class="co-btn is-primary" href={apiIr(empresa.id)} target="_blank" rel="noopener sponsored" data-track="website" data-track-url={empresa.contacto.web}><Fragment set:html={I.globe} />{c.website}</a>
+              )}
+              <a class="co-btn is-dark" href="#mensaje" data-open-form><Fragment set:html={I.mail} />{c.message}</a>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {!activo && (
+        <div class="wrap">
+          <div class="state">
+            <h2>{c.inactiveTitle}</h2>
+            <p>{c.inactiveText}</p>
+            <a class="btn" href={legacyUrl('guia.cgi', lang)}>{c.goToGuide}</a>
+          </div>
+        </div>
+      )}
+
+      {activo && (
+        <div class="wrap co-layout">
+          <div class="co-main">
+            {empresa.hero.video && (
+              <section class="co-hero" aria-label={empresa.nombre}>
+                <button type="button" class="co-lite is-hero" data-video={empresa.hero.video} aria-label={`${c.playVideo}: ${empresa.nombre}`}>
+                  <img src={`https://i.ytimg.com/vi/${empresa.hero.video}/hqdefault.jpg`} alt="" loading="eager" decoding="async" width="480" height="360" />
+                  <Fragment set:html={I.play} />
+                </button>
+              </section>
+            )}
+            {!empresa.hero.video && heroSlides.length > 0 && (
+              <section class="co-hero" aria-label={empresa.nombre} data-slider>
+                <div class="co-slider" tabindex="0">
+                  {heroSlides.map((src, i) => (
+                    <div class="co-slide"><img src={src} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="1280" height="720" /></div>
+                  ))}
+                </div>
+                {heroSlides.length > 1 && (
+                  <>
+                    <button type="button" class="co-arrow is-prev" data-slide="-1" aria-label={c.prev}><Fragment set:html={I.prev} /></button>
+                    <button type="button" class="co-arrow is-next" data-slide="1" aria-label={c.next}><Fragment set:html={I.next} /></button>
+                  </>
+                )}
+              </section>
+            )}
+
+            {empresa.descripcion.length > 0 && (
+              <section class="co-section" id="empresa">
+                <h2>{c.about}</h2>
+                <div class="co-about" data-clamp>
+                  {empresa.descripcion.map((p) => <p>{p}</p>)}
+                </div>
+                {empresa.descripcionOriginal && <p class="co-note">{c.originalLanguage}</p>}
+              </section>
+            )}
+
+            {empresa.productos.length > 0 && (
+              <section class="co-section" id="productos">
+                <h2>{c.products}</h2>
+                {empresa.rubros.length > 1 && (
+                  <div class="co-filters" role="group" aria-label={c.filterBy}>
+                    <button type="button" class="co-chip is-filter" data-filter="" aria-pressed="true">{c.all} <span>{empresa.productos.length}</span></button>
+                    {empresa.rubros.map((r) => (
+                      <button type="button" class="co-chip is-filter" data-filter={r.id} aria-pressed="false">{r.nombre} <span>{r.cantidad}</span></button>
+                    ))}
+                  </div>
+                )}
+                <ul class="co-products">
+                  {empresa.productos.map((p, i) => (
+                    <li data-rubro={p.rubroId}>
+                      <button type="button" class="co-product" data-index={i}>
+                        <span class="co-product-img">
+                          <img src={p.imagen} alt={p.descripcion || p.rubro} loading={i < 6 ? 'eager' : 'lazy'} decoding="async" width="400" height="300" onerror="this.closest('li').hidden=true" />
+                          {p.destacado && <span class="co-product-destacado">★ {c.featured}</span>}
+                        </span>
+                        {p.rubro && <span class="co-product-rubro">{p.rubro}</span>}
+                        {p.descripcion && <span class="co-product-desc">{p.descripcion}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {empresa.videos.length > 0 && (
+              <section class="co-section" id="videos">
+                <h2>{c.videos}</h2>
+                <ul class="co-videos">
+                  {empresa.videos.map((v) => (
+                    <li>
+                      <button type="button" class="co-lite" data-video={v.id} aria-label={`${c.playVideo}: ${v.titulo}`.trim()}>
+                        <img src={`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" width="480" height="360" />
+                        <Fragment set:html={I.play} />
+                      </button>
+                      {v.titulo && <p class="co-video-title">{v.titulo}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {empresa.noticias.length > 0 && (
+              <section class="co-section" id="noticias">
+                <h2>{c.news}</h2>
+                <ul class="co-news">
+                  {empresa.noticias.map((n) => (
+                    <li>
+                      <a class="co-news-item" href={noticiaUrl(lang, n.id, n.titulo)}>
+                        <img src={n.imagen} alt="" loading="lazy" decoding="async" width="240" height="180" onerror="this.remove()" />
+                        <span>
+                          <span class="co-news-title">{n.titulo}</span>
+                          <time datetime={n.fecha ?? undefined}>{formatDate(n.fecha, lang)}</time>
+                          <span class="co-news-lead">{n.copete}</span>
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {empresa.distribuidores.length > 0 && (
+              <section class="co-section" id="locaciones">
+                <h2>{c.locations}</h2>
+                <ul class="co-dists">
+                  {empresa.distribuidores.map((d) => (
+                    <li class="co-dist">
+                      {d.tipo && <span class="co-dist-type">{d.tipo}</span>}
+                      <h3>{d.nombre}</h3>
+                      {d.pais && <p class="co-dist-country">{d.pais}</p>}
+                      <ul class="co-links">
+                        {d.web && <li><a href={d.web.href} target="_blank" rel="noopener nofollow"><Fragment set:html={I.globe} />{d.web.texto}</a></li>}
+                        {d.email && <li><a href={`mailto:${d.email}`}><Fragment set:html={I.mail} />{d.email}</a></li>}
+                        {d.telefono && <li><a href={d.telefono.href}><Fragment set:html={I.phone} />{d.telefono.texto}</a></li>}
+                        {d.ubicacion && <li><a href={rutaHref(d.ubicacion)} target="_blank" rel="noopener"><Fragment set:html={I.pin} />{d.ubicacion.texto}</a></li>}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {empresa.ubicacion && (
+              <section class="co-section" id="ubicacion">
+                <h2>{c.location}</h2>
+                <p class="co-address"><Fragment set:html={I.pin} />{empresa.ubicacion.texto}</p>
+                {mapaSrc && (
+                  <iframe class="co-map" src={mapaSrc} title={`${c.location}: ${empresa.nombre}`} loading="lazy" referrerpolicy="no-referrer-when-downgrade" width="100%" height="360"></iframe>
+                )}
+                <a class="co-btn is-outline" href={rutaHref(empresa.ubicacion)} target="_blank" rel="noopener">{c.howToGet}</a>
+              </section>
+            )}
+
+            <section class="co-section" id="contacto-form">
+              <details class="co-form" id="mensaje" open={empresa.formulario.abierto}>
+                <summary>{f.title}</summary>
+                <form novalidate>
+                  <div class="co-fields">
+                    <label>{f.email}<input type="email" name="email" autocomplete="email" maxlength="100" required /></label>
+                    <label>{f.company}<input type="text" name="empresa" autocomplete="organization" maxlength="150" required /></label>
+                    <label>{f.name}<input type="text" name="nombre" autocomplete="name" maxlength="50" required /></label>
+                    <label>{f.phone}<input type="tel" name="telefono" autocomplete="tel" maxlength="30" /></label>
+                    <label class="is-wide">{f.country}<select name="pais" autocomplete="country-name"><option value="">{f.selectCountry}</option></select></label>
+                    {empresa.formulario.extrasHtml && <div class="co-extras is-wide" set:html={empresa.formulario.extrasHtml} />}
+                    <label class="is-wide">{f.inquiry}<textarea name="consulta" rows="5" maxlength="5000" required></textarea></label>
+                    <!-- Campo trampa para robots: las personas no lo ven ni lo completan -->
+                    <div class="co-trap" aria-hidden="true"><label>Web<input type="text" name="web" tabindex="-1" autocomplete="off" /></label></div>
+                  </div>
+                  <p class="co-form-status" role="status" aria-live="polite"></p>
+                  <div class="co-recaptcha"></div>
+                  <button type="submit" class="co-btn is-primary">{f.send}</button>
+                </form>
+              </details>
+            </section>
+          </div>
+
+          <aside class="co-side" aria-label={c.contactCompany}>
+            <div class="co-contact">
+              <h2>{c.contactCompany}</h2>
+              <ul class="co-actions">
+                {empresa.contacto.web && <li><a class="co-btn is-primary" href={apiIr(empresa.id)} target="_blank" rel="noopener sponsored" data-track="website" data-track-url={empresa.contacto.web}><Fragment set:html={I.globe} />{empresa.contacto.web}</a></li>}
+                {empresa.contacto.telefono && <li><a class="co-btn is-soft" href={empresa.contacto.telefono.href} data-track="phone"><Fragment set:html={I.phone} />{empresa.contacto.telefono.texto}</a></li>}
+                {empresa.contacto.whatsapp && <li><a class="co-btn is-soft" href={`https://wa.me/${empresa.contacto.whatsapp}`} target="_blank" rel="noopener" data-track="whatsapp"><Fragment set:html={I.wa} />{c.whatsapp}</a></li>}
+                <li><a class="co-btn is-dark" href="#mensaje" data-open-form><Fragment set:html={I.mail} />{c.message}</a></li>
+              </ul>
+              {empresa.contacto.redes.length > 0 && (
+                <>
+                  <h3>{c.followUs}</h3>
+                  <ul class="co-socials">
+                    {empresa.contacto.redes.map((r) => {
+                      const red = REDES[r.id];
+                      return (
+                        <li>
+                          <a href={r.href} target="_blank" rel="noopener nofollow" title={red.nombre} aria-label={red.nombre} data-track={r.id} data-track-url={r.href}>
+                            <Fragment set:html={red.icono} />
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {activo && (empresa.contacto.telefono || empresa.contacto.whatsapp) && (
+        <nav class="co-bar" aria-label={c.contactCompany}>
+          {empresa.contacto.telefono && <a href={empresa.contacto.telefono.href} data-track="phone"><Fragment set:html={I.phone} />{c.call}</a>}
+          {empresa.contacto.whatsapp && <a href={`https://wa.me/${empresa.contacto.whatsapp}`} target="_blank" rel="noopener" data-track="whatsapp"><Fragment set:html={I.wa} />{c.whatsapp}</a>}
+          <a href="#mensaje" data-open-form><Fragment set:html={I.mail} />{f.title}</a>
+        </nav>
+      )}
+
+      {activo && (
+        <dialog class="co-viewer" id="co-viewer" aria-label={c.products}>
+          <button type="button" class="co-viewer-close" data-viewer="close" aria-label={c.close}><Fragment set:html={I.close} /></button>
+          <button type="button" class="co-viewer-nav is-prev" data-viewer="prev" aria-label={c.prev}><Fragment set:html={I.prev} /></button>
+          <button type="button" class="co-viewer-nav is-next" data-viewer="next" aria-label={c.next}><Fragment set:html={I.next} /></button>
+          <div class="co-viewer-body">
+            <div class="co-viewer-media"><img alt="" /></div>
+            <div class="co-viewer-info"></div>
+          </div>
+        </dialog>
+      )}
+
+      {activo && (
+        <div class="wrap">
+          <RegistroCta lang={lang} origen="empresa" />
+        </div>
+      )}
+
+      {data && <script type="application/json" id="co-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />}
+      {data && <script>import '../scripts/company.ts';</script>}
+    </article>
+  ) : (
+    <div class="wrap">
+      <div class="state">
+        <h1>{result.status === 'error' ? c.errorTitle : c.notFoundTitle}</h1>
+        <p>{result.status === 'error' ? c.errorText : c.notFoundText}</p>
+        <a class="btn" href={legacyUrl('guia.cgi', lang)}>{c.goToGuide}</a>
+      </div>
+    </div>
+  )}
+</Base>

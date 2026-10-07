@@ -1,0 +1,232 @@
+---
+import Base from '../layouts/Base.astro';
+import BannerSlot from './BannerSlot.astro';
+import RevistaFeaturedCard from './RevistaFeaturedCard.astro';
+import ProductCarousel from './ProductCarousel.astro';
+import NewsCard from './NewsCard.astro';
+import SubscriptionSection from './SubscriptionSection.astro';
+import RegistroCta from './RegistroCta.astro';
+import AnunciaSection from './AnunciaSection.astro';
+import '../styles/home.css';
+import { type HomeResult, empresaUrl } from '../lib/pages';
+import { getBanners, type BannerElegido } from '../lib/api';
+import { STRINGS, HOME_BASE, SEARCH_BASE, FAIRS_BASE, ABOUT_BASE, CONTACT_BASE, formatRange, type Lang } from '../lib/i18n';
+
+const avisoHref = (lang: Lang, cliente: number, empresa: string) =>
+  `${empresaUrl(lang, cliente, empresa)}?c=AVISO_CLICKS&utm_source=web&utm_medium=aviso&utm_campaign=${encodeURIComponent(empresa)}`;
+const videoHref = (lang: Lang, cliente: number, empresa: string) =>
+  `${empresaUrl(lang, cliente, empresa)}?c=VIDEO_CLICKS&utm_source=web&utm_medium=video&utm_campaign=${encodeURIComponent(empresa)}`;
+
+interface Props {
+  lang: Lang;
+  result: HomeResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const h = t.home;
+const data = result.status === 'ok' ? result.data : null;
+
+// Los 10 banners de la home (1 hero + 9 del cuerpo) se piden en una sola ida y vuelta al backend, que
+// los elige de un caché en memoria (ver banners.service#elegirBanners) — no hace falta paralelizar nada.
+let banners: (BannerElegido | null)[] = [];
+if (data) {
+  try {
+    const items = [
+      { posicion: 'hero' as const, ancho: 1200 },
+      ...Array.from({ length: 9 }, () => ({ posicion: 'cuerpo' as const, ancho: 174 })),
+    ];
+    banners = (await getBanners(items, lang)) ?? Array(10).fill(null);
+  } catch (err) {
+    console.error('HomeView: no se pudieron elegir los banners:', err);
+    banners = Array(10).fill(null);
+  }
+}
+const [bannerHero, ...bannersCuerpo] = banners;
+
+const alternates = { es: HOME_BASE.es, en: HOME_BASE.en, br: HOME_BASE.br };
+
+const noticias = data?.noticias ?? [];
+const grupo1 = noticias.slice(0, 3);
+const grupo2 = noticias.slice(3, 5);
+const grupo3 = noticias.slice(5, 7);
+
+const jsonLd = data && [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'VETAS',
+    url: 'https://www.vetas.com',
+    description: h.description,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: { '@type': 'EntryPoint', urlTemplate: `https://www.vetas.com${SEARCH_BASE[lang]}?q={search_term_string}` },
+      'query-input': 'required name=search_term_string',
+    },
+    inLanguage: ['es', 'en', 'pt-BR'],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'VETAS',
+    url: 'https://www.vetas.com',
+    logo: { '@type': 'ImageObject', url: 'https://www.vetas.com/images/logo_vetas.png', width: 300, height: 80 },
+    foundingDate: '1995',
+    sameAs: [
+      'https://www.facebook.com/vetascom',
+      'https://twitter.com/vetascom',
+      'https://www.instagram.com/vetascom',
+      'https://www.linkedin.com/company/vetas',
+    ],
+  },
+];
+---
+<Base lang={lang} title={h.title} description={h.description} canonicalPath={HOME_BASE[lang]} alternates={alternates} section="home">
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+
+  <div class="wrap">
+    {result.status === 'error' && (
+      <div class="state">
+        <h1>{h.errorTitle}</h1>
+        <p>{h.errorText}</p>
+      </div>
+    )}
+
+    {data && (
+      <>
+        <form class="home-search" method="get" action={SEARCH_BASE[lang]} role="search">
+          <input type="search" name="q" placeholder={t.search.placeholder} aria-label={t.search.navLabel} maxlength="80" autocomplete="off" />
+          <button type="submit">{t.search.button}</button>
+        </form>
+
+        {(data.revista || data.guia) && (
+          <section class="container-spacing">
+            <h2 class="section-title">{h.sectionEdiciones}</h2>
+            <div class="featured-grid">
+              {data.revista && <RevistaFeaturedCard lang={lang} revista={data.revista} variante="revista" />}
+              {data.guia && <RevistaFeaturedCard lang={lang} revista={data.guia} variante="guia" />}
+            </div>
+          </section>
+        )}
+
+        {grupo1.length > 0 && (
+          <section class="container-spacing">
+            <h2 class="section-title">{h.noticiasTitle}</h2>
+            <div class="grid">
+              {grupo1.map((n, i) => <NewsCard noticia={n} lang={lang} priority={i === 0} />)}
+            </div>
+          </section>
+        )}
+
+        <div class="hero-banner">
+          <BannerSlot lang={lang} banner={bannerHero} posicion="hero" />
+        </div>
+
+        <ProductCarousel lang={lang} productos={data.productos} />
+
+        <div class="banner-row">
+          <BannerSlot lang={lang} banner={bannersCuerpo[0]} />
+          <BannerSlot lang={lang} banner={bannersCuerpo[1]} />
+          <BannerSlot lang={lang} banner={bannersCuerpo[2]} />
+        </div>
+
+        {(grupo2.length > 0 || data.ferias.length > 0) && (
+          <div class="home-news-row">
+            {grupo2.map((n) => <NewsCard noticia={n} lang={lang} />)}
+            {data.ferias.length > 0 && (
+              <div class="events-widget">
+                <h2 class="section-title">{h.feriasTitle}</h2>
+                {data.ferias.map((f) => (
+                  <div class="event-item">
+                    <a class="event-link" href={f.sitio ?? FAIRS_BASE[lang]} target={f.sitio ? '_blank' : undefined} rel={f.sitio ? 'noopener' : undefined}>
+                      {f.nombre}
+                    </a>
+                    <div class="event-date">{f.pais} — {formatRange(f.inicio, f.fin, lang, f.precision)}</div>
+                  </div>
+                ))}
+                <a href={FAIRS_BASE[lang]} class="btn-modern">{h.verMasFerias}</a>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div class="banner-row">
+          <BannerSlot lang={lang} banner={bannersCuerpo[3]} />
+          <BannerSlot lang={lang} banner={bannersCuerpo[4]} />
+          <BannerSlot lang={lang} banner={bannersCuerpo[5]} />
+        </div>
+
+        {(grupo3.length > 0 || data.avisos[0]) && (
+          <div class="home-news-row">
+            {grupo3.map((n) => <NewsCard noticia={n} lang={lang} />)}
+            {data.avisos[0] && (
+              <a class="aviso-slot skeleton" href={avisoHref(lang, data.avisos[0].cliente, data.avisos[0].empresa)}>
+                <img
+                  src={data.avisos[0].imagen}
+                  alt={h.avisoAlt}
+                  loading="lazy"
+                  decoding="async"
+                  onload="this.closest('.aviso-slot').classList.remove('skeleton')"
+                  onerror="this.closest('.aviso-slot').remove()"
+                />
+              </a>
+            )}
+          </div>
+        )}
+
+        {(data.videos.length > 0 || data.avisos[1]) && (
+          <section class="container-spacing">
+            <h2 class="section-title">{h.videosTitle}</h2>
+            <div class="grid">
+              {data.videos.map((v) => (
+                <div class="video-card">
+                  <div class="video-frame">
+                    <iframe src={`https://www.youtube.com/embed/${v.video}?rel=0`} title={v.titulo} allowfullscreen loading="lazy" />
+                  </div>
+                  <p class="video-title">{v.titulo}</p>
+                  <p class="video-cta">
+                    <a class="btn-modern" href={videoHref(lang, v.cliente, v.empresa)}>{h.verEmpresa}</a>
+                  </p>
+                </div>
+              ))}
+              {data.avisos[1] && (
+                <a class="aviso-slot skeleton" href={avisoHref(lang, data.avisos[1].cliente, data.avisos[1].empresa)}>
+                  <img
+                    src={data.avisos[1].imagen}
+                    alt={h.avisoAlt}
+                    loading="lazy"
+                    decoding="async"
+                    onload="this.closest('.aviso-slot').classList.remove('skeleton')"
+                    onerror="this.closest('.aviso-slot').remove()"
+                  />
+                </a>
+              )}
+            </div>
+          </section>
+        )}
+
+        <div class="banner-row">
+          <BannerSlot lang={lang} banner={bannersCuerpo[6]} />
+          <BannerSlot lang={lang} banner={bannersCuerpo[7]} />
+          <BannerSlot lang={lang} banner={bannersCuerpo[8]} />
+        </div>
+
+        <section class="container-spacing about-contact-band">
+          <a class="institutional-card" href={ABOUT_BASE[lang]}>
+            <h2>{h.aboutTitle}</h2>
+            <p>{h.aboutText}</p>
+            <span class="btn-modern">{h.aboutCta}</span>
+          </a>
+          <a class="institutional-card" href={CONTACT_BASE[lang]}>
+            <h2>{h.contactTitle}</h2>
+            <p>{h.contactText}</p>
+            <span class="btn-modern">{h.contactCta}</span>
+          </a>
+        </section>
+
+        <RegistroCta lang={lang} origen="home" />
+        <SubscriptionSection lang={lang} />
+        <AnunciaSection lang={lang} />
+      </>
+    )}
+  </div>
+</Base>

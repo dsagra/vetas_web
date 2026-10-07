@@ -1,0 +1,94 @@
+---
+// Pedido de registro dentro de la página: cuenta qué ofrece VETAS (todo hoy es abierto — la cuenta es gratis y
+// no restringe nada) y deja el botón de Google ahí mismo. Oculto hasta que el navegador confirma que no hay
+// sesión (ver scripts/registro-cta.ts). `origen` identifica la página en la medición del alta (evento sign_up).
+import type { Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  origen: string;
+}
+const { lang, origen } = Astro.props;
+
+const apiOrigin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const googleClientId = process.env.GOOGLE_CLIENT_ID ?? import.meta.env.GOOGLE_CLIENT_ID ?? '';
+
+const TEXTOS: Record<Lang, { titulo: string; bajada: string; beneficios: string[]; nota: string }> = {
+  es: {
+    titulo: 'Creá tu cuenta gratis en VETAS',
+    bajada: 'Todo esto es lo que podés encontrar en VETAS, el sitio de la industria de la madera y el mueble:',
+    beneficios: [
+      'Guía Maderera: empresas, productos y proveedores de toda Latinoamérica, y la posibilidad de consultarles directo',
+      'La revista VETAS en versión digital y todas las ediciones anteriores',
+      'Noticias, notas técnicas y tendencias del sector',
+      'Cobertura de ferias y eventos internacionales',
+      'Novedades en tu mail con el newsletter',
+    ],
+    nota: 'Ingresá con Google en un clic. Es gratis.',
+  },
+  en: {
+    titulo: 'Create your free VETAS account',
+    bajada: 'This is what you can find on VETAS, the website for the wood and furniture industry:',
+    beneficios: [
+      'Wood Directory: companies, products and suppliers across Latin America, with direct contact',
+      'The VETAS magazine in digital format and every previous issue',
+      'News, technical articles and industry trends',
+      'Coverage of international fairs and events',
+      'Industry news by email with our newsletter',
+    ],
+    nota: 'Sign in with Google in one click. It is free.',
+  },
+  br: {
+    titulo: 'Crie sua conta grátis na VETAS',
+    bajada: 'Isto é o que você encontra na VETAS, o site da indústria da madeira e do móvel:',
+    beneficios: [
+      'Guia Madeireiro: empresas, produtos e fornecedores de toda a América Latina, com contato direto',
+      'A revista VETAS em formato digital e todas as edições anteriores',
+      'Notícias, matérias técnicas e tendências do setor',
+      'Cobertura de feiras e eventos internacionais',
+      'Novidades no seu e-mail com a newsletter',
+    ],
+    nota: 'Entre com o Google em um clique. É grátis.',
+  },
+};
+const t = TEXTOS[lang];
+const data = { api: apiOrigin, googleClientId, lang };
+---
+<section class="reg-cta" data-origen={origen} hidden aria-labelledby={`reg-cta-titulo-${origen}`}>
+  <div class="reg-cta-texto">
+    <h2 id={`reg-cta-titulo-${origen}`}>{t.titulo}</h2>
+    <p class="reg-cta-bajada">{t.bajada}</p>
+    <ul class="reg-cta-beneficios">
+      {t.beneficios.map((b) => <li>{b}</li>)}
+    </ul>
+  </div>
+  <div class="reg-cta-accion">
+    <div class="reg-cta-google"></div>
+    <p class="reg-cta-nota">{t.nota}</p>
+  </div>
+</section>
+
+<script type="application/json" id="reg-cta-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+<script>import '../scripts/registro-cta.ts';</script>
+
+<style>
+  /* [hidden] pierde contra cualquier display con la misma especificidad: el display va condicionado a :not([hidden]). */
+  .reg-cta[hidden] { display: none; }
+  .reg-cta:not([hidden]) {
+    display: grid; grid-template-columns: 1fr auto; gap: 24px 36px; align-items: center;
+    margin: 40px 0; padding: 28px 32px; border-radius: 14px; background: var(--paper); border: 1px solid #dfe5d8;
+  }
+  .reg-cta h2 { font-family: var(--serif); font-weight: 600; font-size: 1.35rem; color: var(--ink); margin: 0 0 6px; }
+  .reg-cta-bajada { font-size: 0.92rem; color: var(--ink-soft); margin: 0 0 12px; }
+  .reg-cta-beneficios { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .reg-cta-beneficios li { position: relative; padding-left: 24px; font-size: 0.88rem; color: var(--ink); line-height: 1.4; }
+  .reg-cta-beneficios li::before { content: '✓'; position: absolute; left: 0; color: var(--brand); font-weight: 700; }
+  .reg-cta-accion { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 260px; }
+  .reg-cta-google { min-height: 40px; }
+  .reg-cta-nota { font-size: 0.8rem; color: var(--ink-soft); margin: 0; text-align: center; }
+
+  @media (max-width: 720px) {
+    .reg-cta:not([hidden]) { grid-template-columns: 1fr; padding: 22px 18px; margin: 28px 0; }
+    .reg-cta-accion { min-width: 0; }
+  }
+</style>
