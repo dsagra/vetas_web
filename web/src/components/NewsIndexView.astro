@@ -30,7 +30,7 @@ let bannersFilas: (BannerElegido | null)[][] = Array.from({ length: cantidadFila
 if (cantidadFilas > 0) {
   try {
     const items3 = Array.from({ length: cantidadFilas * 3 }, () => ({ posicion: 'cuerpo' as const, ancho: 174 }));
-    const elegidos = (await getBanners(items3, lang)) ?? [];
+    const elegidos = (await getBanners(items3, lang, Astro.request)) ?? [];
     bannersFilas = Array.from({ length: cantidadFilas }, (_, i) => elegidos.slice(i * 3, i * 3 + 3));
   } catch (err) {
     console.error('NewsIndexView: no se pudieron elegir los banners:', err);

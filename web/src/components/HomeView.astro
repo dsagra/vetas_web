@@ -35,7 +35,7 @@ if (data) {
       { posicion: 'hero' as const, ancho: 1200 },
       ...Array.from({ length: 9 }, () => ({ posicion: 'cuerpo' as const, ancho: 174 })),
     ];
-    banners = (await getBanners(items, lang)) ?? Array(10).fill(null);
+    banners = (await getBanners(items, lang, Astro.request)) ?? Array(10).fill(null);
   } catch (err) {
     console.error('HomeView: no se pudieron elegir los banners:', err);
     banners = Array(10).fill(null);

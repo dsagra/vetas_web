@@ -20,7 +20,7 @@ const n = result.status === 'ok' ? result.noticia : null;
 let banner: BannerElegido | null = null;
 if (n) {
   try {
-    banner = await getBanner('cuerpo', 174, lang);
+    banner = await getBanner('cuerpo', 174, lang, Astro.request);
   } catch (err) {
     console.error('NewsArticleView: no se pudo elegir el banner:', err);
   }
