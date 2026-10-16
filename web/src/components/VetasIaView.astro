@@ -135,7 +135,8 @@ const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], labels };
   .via-bubble.is-error { background: #fbe9e7; color: #b3261e; }
   .via-bubble.is-typing { color: var(--ink-soft); font-style: italic; }
 
-  .via-materials { grid-column: 2; display: grid; gap: 12px; }
+  /* Ocupa todo el ancho del chat, alineada con las burbujas del asistente (avatar 38px + separación 10px) */
+  .via-materials { display: grid; gap: 12px; margin-left: 48px; min-width: 0; }
   .via-materials h2 { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; margin: 6px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
   .via-material { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
   .via-material h3 { margin: 0; font-size: 1rem; color: var(--deep); }
@@ -150,6 +151,7 @@ const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], labels };
   .via-none { margin: 0; font-size: 0.88rem; color: var(--ink-soft); }
   .via-disclaimer { margin: 0; font-size: 0.8rem; color: var(--ink-soft); }
 
+  .via-chips[hidden], .via-restart[hidden] { display: none; }
   .via-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
   .via-chips button {
     padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink);
@@ -166,7 +168,7 @@ const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], labels };
   .via-restart { margin-top: 10px; background: none; border: none; color: var(--ink-soft); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.88rem; }
 
   @media (max-width: 560px) {
-    .via-materials { grid-column: 1 / -1; }
+    .via-materials { margin-left: 0; }
     .via-provider { grid-template-columns: 48px minmax(0, 1fr); }
     .via-provider-go { grid-column: 2; }
   }
