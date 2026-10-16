@@ -1,0 +1,280 @@
+---
+import Base from '../../layouts/Base.astro';
+import AdminTopbar from '../../components/AdminTopbar.astro';
+import '../../styles/anunciantes.css';
+import '../../styles/admin.css';
+---
+<Base lang="es" title="Administración" canonicalPath="/vetas-admin/panel" section="none" noindex chrome={false}>
+  <AdminTopbar activo="panel" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="panel" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Estadísticas generales</h1>
+          <p class="anun-subtitle" id="subtitulo">—</p>
+        </div>
+      </div>
+
+      <div class="anun-rango" id="rango" role="group" aria-label="Rango de fechas">
+        <button type="button" data-dias="7">Últimos 7 días</button>
+        <button type="button" data-dias="30" aria-pressed="true">Últimos 30 días</button>
+        <button type="button" data-dias="90">Últimos 90 días</button>
+      </div>
+
+      <div class="anun-metricas" id="metricas"></div>
+
+      <section class="anun-seccion" style="margin-bottom: 40px;">
+        <h2>Tendencia diaria</h2>
+        <div class="anun-grafico">
+          <div class="admin-graf" id="graf">
+            <div class="admin-graf-y" id="graf-y"></div>
+            <div class="admin-graf-area" id="graf-area">
+              <svg id="grafico" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Sesiones y visitas a fichas por día"></svg>
+              <div class="admin-graf-guia" id="graf-guia" hidden></div>
+              <div class="admin-graf-tip" id="graf-tip" hidden></div>
+            </div>
+            <div class="admin-graf-x" id="graf-x"></div>
+          </div>
+          <div class="anun-grafico-leyenda">
+            <span><i style="background: var(--brand);"></i> Sesiones de visitantes (sin bots): <b id="leyenda-sesiones">—</b> en total</span>
+            <span><i style="background: var(--forest);"></i> Visitas a fichas de anunciantes: <b id="leyenda-fichas">—</b> en total</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="admin-dos-cols" style="margin-bottom: 40px;">
+        <section class="anun-seccion"><h2>Anunciantes más vistos</h2><div id="top-anunciantes" class="admin-tabla-scroll"></div></section>
+        <section class="anun-seccion"><h2>Noticias más leídas</h2><div id="top-noticias" class="admin-tabla-scroll"></div></section>
+      </div>
+
+      <section class="anun-seccion">
+        <div class="admin-nav-seccion"><h2 style="margin:0">Anunciantes</h2><span class="anun-perfil-intro" id="anun-total"></span></div>
+        <div class="admin-tools">
+          <input type="search" id="buscar" placeholder="Buscar por empresa, email o número de cliente…" />
+        </div>
+        <div id="lista-anunciantes" class="admin-tabla-scroll"></div>
+        <div class="admin-pag">
+          <button type="button" id="pag-ant" class="anun-btn-secundario">← Anterior</button>
+          <span id="pag-info"></span>
+          <button type="button" id="pag-sig" class="anun-btn-secundario">Siguiente →</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar el panel. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <script>
+    interface Stats {
+      dias: number;
+      anunciantes: { total: number; activos: number; conPanel: number };
+      periodo: { sesiones: number; paginasVistas: number; visitasFichas: number; impresionesBanner: number; clicsBanner: number; clicsAFichas: number; vistasNoticias: number };
+      suscriptores: { total: number; activos: number; nuevosEnPeriodo: number };
+      noticias: { total: number; propias: number; enPeriodo: number };
+      serie: { fecha: string; sesiones: number; visitasFichas: number }[];
+      topAnunciantes: { id: number; empresa: string; visitas: number; clics: number }[];
+      topNoticias: { id: number; titulo: string; vistas: number }[];
+    }
+    interface Anunciante { id: number; empresa: string; email: string; pais: string; activo: boolean; tienePanel: boolean }
+    interface Lista { items: Anunciante[]; total: number; page: number; limit: number }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const numero = (n: number | null | undefined) => (n ?? 0).toLocaleString('es-AR');
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    // 401 = sesión vencida o no iniciada: se manda al login en vez de mostrar un error genérico.
+    const pedir = async <T,>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      if (res.status === 401) {
+        window.location.href = '/vetas-admin/ingresar';
+        return null;
+      }
+      if (!res.ok) return null;
+      return (await res.json()).data as T;
+    };
+
+    const metrica = (etiqueta: string, valor: string) => `
+      <div class="anun-metrica"><span class="anun-metrica-valor">${valor}</span><span class="anun-metrica-label">${etiqueta}</span></div>`;
+
+    let dias = 30;
+    let pagina = 1;
+    let busqueda = '';
+
+    // Escala redondeada hacia arriba (1, 2, 5 × 10^n) para que los números del eje sean "lindos".
+    const techoLindo = (v: number) => {
+      if (v <= 5) return 5;
+      const p = Math.pow(10, Math.floor(Math.log10(v)));
+      const m = v / p;
+      return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+    };
+    const fechaCorta = (iso: string) => {
+      const [, m, d] = iso.split('-');
+      return `${parseInt(d, 10)}/${parseInt(m, 10)}`;
+    };
+    const fechaLarga = (iso: string) =>
+      new Date(`${iso}T12:00:00`).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' });
+
+    let serieActual: Stats['serie'] = [];
+
+    function dibujarGrafico(serie: Stats['serie']) {
+      serieActual = serie;
+      const ancho = 600, alto = 160, margen = 6;
+      const techo = techoLindo(Math.max(1, ...serie.map((d) => Math.max(d.sesiones, d.visitasFichas))));
+      const paso = serie.length > 1 ? (ancho - margen * 2) / (serie.length - 1) : 0;
+      const x = (i: number) => margen + i * paso;
+      const y = (v: number) => alto - margen - (v / techo) * (alto - margen * 2);
+      const puntos = (campo: 'sesiones' | 'visitasFichas') => serie.map((d, i) => `${x(i).toFixed(1)},${y(d[campo]).toFixed(1)}`).join(' ');
+      const guias = [0, 0.25, 0.5, 0.75, 1].map((f) => y(techo * f).toFixed(1));
+
+      $('grafico').innerHTML = `
+        ${guias.map((g) => `<line x1="0" x2="${ancho}" y1="${g}" y2="${g}" stroke="currentColor" stroke-opacity="0.12" vector-effect="non-scaling-stroke" />`).join('')}
+        <polyline points="${puntos('visitasFichas')}" fill="none" stroke="var(--forest)" stroke-width="2" vector-effect="non-scaling-stroke" />
+        <polyline points="${puntos('sesiones')}" fill="none" stroke="var(--brand)" stroke-width="2.5" vector-effect="non-scaling-stroke" />`;
+
+      // Eje Y: números reales (0, ¼, ½, ¾ y el tope), alineados con las líneas guía.
+      $('graf-y').innerHTML = [1, 0.75, 0.5, 0.25, 0].map((f) => `<span>${numero(Math.round(techo * f))}</span>`).join('');
+
+      // Eje X: primera fecha, algunas intermedias y la última.
+      const marcas = 5;
+      $('graf-x').innerHTML = Array.from({ length: marcas }, (_, k) => {
+        const i = Math.round((k * (serie.length - 1)) / (marcas - 1));
+        return `<span>${fechaCorta(serie[i].fecha)}</span>`;
+      }).join('');
+
+      $('leyenda-sesiones').textContent = numero(serie.reduce((a, d) => a + d.sesiones, 0));
+      $('leyenda-fichas').textContent = numero(serie.reduce((a, d) => a + d.visitasFichas, 0));
+    }
+
+    // Detalle por día al pasar el mouse (o tocar, en el celular).
+    (() => {
+      const area = $('graf-area');
+      const guia = $('graf-guia');
+      const tip = $('graf-tip');
+      const mover = (clientX: number) => {
+        if (serieActual.length === 0) return;
+        const r = area.getBoundingClientRect();
+        const frac = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+        const i = Math.round(frac * (serieActual.length - 1));
+        const d = serieActual[i];
+        const px = (i / Math.max(1, serieActual.length - 1)) * 100;
+        guia.hidden = false;
+        guia.style.left = `${px}%`;
+        tip.hidden = false;
+        tip.style.left = `${px}%`;
+        tip.classList.toggle('izq', px > 60);
+        tip.innerHTML = `<strong>${fechaLarga(d.fecha)}</strong>
+          <span><i style="background: var(--brand);"></i>${numero(d.sesiones)} sesiones</span>
+          <span><i style="background: var(--forest);"></i>${numero(d.visitasFichas)} visitas a fichas</span>`;
+      };
+      area.addEventListener('mousemove', (e) => mover(e.clientX));
+      area.addEventListener('touchstart', (e) => mover(e.touches[0].clientX), { passive: true });
+      area.addEventListener('touchmove', (e) => mover(e.touches[0].clientX), { passive: true });
+      area.addEventListener('mouseleave', () => { guia.hidden = true; tip.hidden = true; });
+    })();
+
+    function tablaTop(filas: string[][], cabeceras: string[]) {
+      if (filas.length === 0) return '<p class="anun-vacio">Sin datos en este período.</p>';
+      return `<table class="anun-tabla"><thead><tr>${cabeceras.map((c) => `<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${filas.map((f) => `<tr>${f.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }
+
+    async function cargarStats() {
+      const s = await pedir<Stats>(`/api/admin/panel/estadisticas?dias=${dias}`);
+      if (!s) {
+        if (!location.href.includes('ingresar')) { $('cargando').hidden = true; $('error').hidden = false; }
+        return false;
+      }
+      $('subtitulo').textContent = `Todo el sitio, últimos ${dias} días.`;
+      $('metricas').innerHTML = [
+        metrica('Sesiones de visitantes', numero(s.periodo.sesiones)),
+        metrica('Páginas vistas', numero(s.periodo.paginasVistas)),
+        metrica('Visitas a fichas', numero(s.periodo.visitasFichas)),
+        metrica('Clics a anunciantes (web, redes, WhatsApp)', numero(s.periodo.clicsAFichas)),
+        metrica('Impresiones de banner', numero(s.periodo.impresionesBanner)),
+        metrica('Clics en banner', numero(s.periodo.clicsBanner)),
+        metrica('Lecturas de noticias', numero(s.periodo.vistasNoticias)),
+        metrica('Anunciantes activos / total', `${numero(s.anunciantes.activos)} / ${numero(s.anunciantes.total)}`),
+        metrica('Anunciantes con panel habilitado', numero(s.anunciantes.conPanel)),
+        metrica('Suscriptores activos', numero(s.suscriptores.activos)),
+        metrica('Suscripciones nuevas en el período', numero(s.suscriptores.nuevosEnPeriodo)),
+        metrica('Noticias publicadas en el período', numero(s.noticias.enPeriodo)),
+      ].join('');
+      dibujarGrafico(s.serie);
+      $('top-anunciantes').innerHTML = tablaTop(
+        s.topAnunciantes.map((a) => [`<a href="#" data-entrar="${a.id}">${escapar(a.empresa)}</a>`, numero(a.visitas), numero(a.clics)]),
+        ['Empresa', 'Visitas', 'Clics']
+      );
+      $('top-noticias').innerHTML = tablaTop(
+        s.topNoticias.map((n) => [`<a href="https://www.vetas.com/noticias/${n.id}" target="_blank" rel="noopener">${escapar(n.titulo)}</a>`, numero(n.vistas)]),
+        ['Noticia', 'Lecturas']
+      );
+      return true;
+    }
+
+    async function cargarAnunciantes() {
+      const r = await pedir<Lista>(`/api/admin/panel/anunciantes?page=${pagina}&q=${encodeURIComponent(busqueda)}`);
+      if (!r) return;
+      const paginas = Math.max(1, Math.ceil(r.total / r.limit));
+      $('anun-total').textContent = `${numero(r.total)} resultado${r.total === 1 ? '' : 's'}`;
+      $('pag-info').textContent = `Página ${r.page} de ${paginas}`;
+      ($('pag-ant') as HTMLButtonElement).disabled = r.page <= 1;
+      ($('pag-sig') as HTMLButtonElement).disabled = r.page >= paginas;
+      $('lista-anunciantes').innerHTML = r.items.length === 0
+        ? '<p class="anun-vacio">No hay anunciantes que coincidan.</p>'
+        : `<table class="anun-tabla"><thead><tr><th>#</th><th>Empresa</th><th>Email</th><th>País</th><th>Estado</th><th></th></tr></thead><tbody>
+          ${r.items.map((a) => `<tr>
+            <td>${a.id}</td><td>${escapar(a.empresa)}</td><td>${escapar(a.email)}</td><td>${escapar(a.pais)}</td>
+            <td><span class="admin-etiqueta ${a.activo ? '' : 'off'}">${a.activo ? 'Activo' : 'Inactivo'}</span></td>
+            <td><div class="admin-tabla-acciones"><button type="button" data-entrar="${a.id}">Entrar al panel</button></div></td>
+          </tr>`).join('')}</tbody></table>`;
+    }
+
+    async function entrar(id: string) {
+      const res = await fetch(`/api/admin/panel/anunciantes/${id}/entrar`, { method: 'POST' });
+      if (res.ok) window.location.href = '/anunciantes/panel';
+      else alert('No se pudo entrar al panel de ese anunciante.');
+    }
+
+    document.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-entrar]');
+      if (!el) return;
+      e.preventDefault();
+      entrar(el.dataset.entrar as string);
+    });
+
+    $('rango').addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-dias]');
+      if (!btn) return;
+      dias = parseInt(btn.dataset.dias as string, 10);
+      $('rango').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      await cargarStats();
+    });
+
+    let temporizador: number | undefined;
+    $('buscar').addEventListener('input', (e) => {
+      clearTimeout(temporizador);
+      temporizador = window.setTimeout(() => {
+        busqueda = (e.target as HTMLInputElement).value.trim();
+        pagina = 1;
+        cargarAnunciantes();
+      }, 300);
+    });
+    $('pag-ant').addEventListener('click', () => { pagina--; cargarAnunciantes(); });
+    $('pag-sig').addEventListener('click', () => { pagina++; cargarAnunciantes(); });
+
+    (async () => {
+      const ok = await pedir('/api/admin/panel/me');
+      if (!ok) return;
+      await Promise.all([cargarStats(), cargarAnunciantes()]);
+      $('cargando').hidden = true;
+      $('panel').hidden = false;
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

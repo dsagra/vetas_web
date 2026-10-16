@@ -58,7 +58,6 @@ export const getBannerStats = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al obtener estadísticas de banners',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -105,7 +104,6 @@ export const getClientDailyStats = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al obtener estadísticas diarias del cliente',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -163,7 +161,6 @@ export const getNewsStats = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al obtener estadísticas de noticias',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -220,7 +217,6 @@ export const getClientActionStats = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al obtener estadísticas de acciones',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -267,7 +263,6 @@ export const getClientSummary = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al obtener resumen del cliente',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -319,7 +314,6 @@ export const getTopNews = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al obtener top noticias',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -374,7 +368,6 @@ export const getSessionStats = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al obtener estadísticas de sesiones',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };

@@ -1,0 +1,144 @@
+---
+import Base from '../../layouts/Base.astro';
+import AdminTopbar from '../../components/AdminTopbar.astro';
+import '../../styles/anunciantes.css';
+import '../../styles/admin.css';
+---
+<Base lang="es" title="Accesos" canonicalPath="/vetas-admin/accesos" section="none" noindex chrome={false}>
+  <AdminTopbar activo="accesos" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="accesos-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Accesos</h1>
+          <p class="anun-subtitle">Quiénes pueden entrar a esta administración con su cuenta de Google. La clave de administrador sigue funcionando siempre.</p>
+        </div>
+      </div>
+
+      <section class="anun-perfil-grupo">
+        <h2>Dar acceso</h2>
+        <p class="anun-perfil-intro">Escribí el email de Google de la persona. Si todavía no entró nunca al sitio, queda "pendiente" y se activa solo con su primer ingreso con Google.</p>
+        <form id="form-dar" class="admin-tools">
+          <input type="email" id="email-nuevo" placeholder="nombre@gmail.com" required />
+          <button type="submit" class="anun-btn-agregar" id="btn-dar">Dar acceso</button>
+          <span id="msg" class="anun-perfil-msg" role="status"></span>
+        </form>
+      </section>
+
+      <div class="admin-tools">
+        <input type="search" id="buscar" placeholder="Buscar cuenta por email o nombre…" />
+        <label><input type="checkbox" id="solo-admins" checked /> Solo con acceso</label>
+        <span class="anun-perfil-intro" id="total"></span>
+      </div>
+      <div id="lista" class="admin-tabla-scroll"></div>
+      <div class="admin-pag">
+        <button type="button" id="pag-ant" class="anun-btn-secundario">← Anterior</button>
+        <span id="pag-info"></span>
+        <button type="button" id="pag-sig" class="anun-btn-secundario">Siguiente →</button>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden><p>No pudimos cargar los accesos. Probá recargar la página en un momento.</p></div>
+  </div>
+
+  <script>
+    interface Acceso { id: number; email: string; nombre: string; esAdmin: boolean; pendiente: boolean; ultimoLogin: string | null }
+    interface Lista { items: Acceso[]; total: number; page: number; limit: number }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    let pagina = 1;
+    let busqueda = '';
+
+    async function cargarLista() {
+      const qs = `page=${pagina}&q=${encodeURIComponent(busqueda)}&admins=${($('solo-admins') as HTMLInputElement).checked ? 1 : 0}`;
+      const res = await fetch(`/api/admin/panel/accesos?${qs}`);
+      if (res.status === 401) { window.location.href = '/vetas-admin/ingresar'; return; }
+      if (!res.ok) throw new Error('sin datos');
+      const r = (await res.json()).data as Lista;
+      const paginas = Math.max(1, Math.ceil(r.total / r.limit));
+      $('total').textContent = `${r.total.toLocaleString('es-AR')} cuenta${r.total === 1 ? '' : 's'}`;
+      $('pag-info').textContent = `Página ${r.page} de ${paginas}`;
+      ($('pag-ant') as HTMLButtonElement).disabled = r.page <= 1;
+      ($('pag-sig') as HTMLButtonElement).disabled = r.page >= paginas;
+      $('lista').innerHTML = r.items.length === 0
+        ? '<p class="anun-vacio">No hay cuentas que coincidan.</p>'
+        : `<table class="anun-tabla"><thead><tr><th>Email</th><th>Nombre</th><th>Último ingreso</th><th>Acceso</th><th></th></tr></thead><tbody>
+          ${r.items.map((u) => `<tr>
+            <td>${escapar(u.email)}</td><td>${escapar(u.nombre)}</td><td>${u.pendiente ? '—' : (u.ultimoLogin ?? '')}</td>
+            <td>${u.esAdmin ? `<span class="admin-etiqueta ${u.pendiente ? 'aviso' : ''}">${u.pendiente ? 'Pendiente' : 'Administrador'}</span>` : '<span class="admin-etiqueta off">Sin acceso</span>'}</td>
+            <td><div class="admin-tabla-acciones">${u.esAdmin
+              ? `<button type="button" class="peligro" data-id="${u.id}" data-admin="0" data-email="${escapar(u.email)}">Quitar acceso</button>`
+              : `<button type="button" data-id="${u.id}" data-admin="1" data-email="${escapar(u.email)}">Dar acceso</button>`}</div></td>
+          </tr>`).join('')}</tbody></table>`;
+    }
+
+    $('lista').addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-id]');
+      if (!btn) return;
+      const dar = btn.dataset.admin === '1';
+      if (!dar && !confirm(`¿Quitarle el acceso a ${btn.dataset.email}? Pierde el ingreso a la administración de inmediato.`)) return;
+      btn.disabled = true;
+      await fetch(`/api/admin/panel/accesos/${btn.dataset.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admin: dar }),
+      });
+      await cargarLista();
+    });
+
+    $('form-dar').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = $('email-nuevo') as HTMLInputElement;
+      const btn = $('btn-dar') as HTMLButtonElement;
+      btn.disabled = true;
+      $('msg').textContent = 'Guardando…';
+      $('msg').className = 'anun-perfil-msg';
+      try {
+        const res = await fetch('/api/admin/panel/accesos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: input.value }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          $('msg').textContent = json.message || 'No se pudo otorgar el acceso.';
+          $('msg').className = 'anun-perfil-msg error';
+          return;
+        }
+        $('msg').textContent = json.data.creado ? 'Listo: queda pendiente hasta que entre con Google.' : 'Listo: ya tiene acceso.';
+        input.value = '';
+        pagina = 1;
+        await cargarLista();
+      } catch {
+        $('msg').textContent = 'No se pudo guardar. Probá de nuevo.';
+        $('msg').className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    let temporizador: number | undefined;
+    $('buscar').addEventListener('input', (e) => {
+      clearTimeout(temporizador);
+      temporizador = window.setTimeout(() => { busqueda = (e.target as HTMLInputElement).value.trim(); pagina = 1; cargarLista(); }, 300);
+    });
+    $('solo-admins').addEventListener('change', () => { pagina = 1; cargarLista(); });
+    $('pag-ant').addEventListener('click', () => { pagina--; cargarLista(); });
+    $('pag-sig').addEventListener('click', () => { pagina++; cargarLista(); });
+
+    (async () => {
+      const me = await fetch('/api/admin/panel/me');
+      if (!me.ok) { window.location.href = '/vetas-admin/ingresar'; return; }
+      await cargarLista();
+      $('cargando').hidden = true;
+      $('accesos-contenido').hidden = false;
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

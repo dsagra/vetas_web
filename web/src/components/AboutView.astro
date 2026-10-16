@@ -1,0 +1,313 @@
+---
+import Base from '../layouts/Base.astro';
+import { ABOUT_BASE, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+interface Stat { value: string; label: string }
+interface Edition { month: string; title: string; desc: string }
+
+const CONTENT: Record<Lang, {
+  title: string;
+  eyebrow: string;
+  h1: string;
+  lead: string;
+  intro: string[];
+  stats: Stat[];
+  s1: { h2: string; dek: string; body1: string; chips: string[]; body2: string };
+  s2: { h2: string; intro: string; editions: Edition[] };
+  s3: { h2: string; p1: string; p2: string };
+  s4: { h2: string; p1: string; quote: string; p2: string };
+  s5: { h2: string; p1: string; p2: string };
+  closerTag: string;
+}> = {
+  es: {
+    title: 'Quiénes somos',
+    eyebrow: 'Quiénes somos',
+    h1: 'Somos',
+    lead: 'Desde 1980, el medio líder de la industria forestal, maderera y del mueble en toda América.',
+    intro: [
+      'VETAS es, desde 1980, el medio líder de la industria forestal, maderera y del mueble en toda América —Norte, Centro y Sur—. Construimos esa posición acompañando de cerca la evolución del sector y acercando información de valor a fabricantes, profesionales, distribuidores, importadores y proveedores.',
+      'A través de VETAS Magazine y nuestro ecosistema digital, difundimos novedades, productos, tecnologías, tendencias y soluciones de empresas de Argentina, Latinoamérica y distintos mercados internacionales.',
+    ],
+    stats: [
+      { value: '1980', label: 'Año de fundación' },
+      { value: '3', label: 'Idiomas simultáneos — español, inglés y portugués' },
+      { value: '+120.000', label: 'Lectores profesionales registrados en toda América' },
+    ],
+    s1: {
+      h2: 'Un puente entre la industria y sus proveedores',
+      dek: 'Nuestra misión es generar conexiones.',
+      body1: 'Acercamos a quienes producen muebles, trabajan la madera o forman parte de su cadena de valor con fabricantes y proveedores de maquinaria, herramientas, herrajes, insumos, materiales, software, tecnología y servicios especializados.',
+      chips: ['Maquinaria', 'Herramientas', 'Herrajes', 'Insumos', 'Materiales', 'Software', 'Tecnología', 'Servicios especializados'],
+      body2: 'Participamos y seguimos de cerca las principales ferias y acontecimientos de la industria, acercando al mercado latinoamericano innovaciones y empresas de todo el mundo y generando nuevas oportunidades de contacto y negocio.',
+    },
+    s2: {
+      h2: 'Dos ediciones especiales cada año',
+      intro: 'Además de la edición mensual, dos veces al año sumamos ediciones especiales pensadas para que el anunciante se destaque más.',
+      editions: [
+        { month: 'Febrero', title: 'Guía Anual de Proveedores', desc: 'Con menciones a más de 2.000 productos de toda la industria — la referencia del año para encontrar proveedores.' },
+        { month: 'Agosto', title: 'Índice de Productos', desc: 'Anuncios en un formato gráfico propio, distinto al resto del año, pensado para que cada producto se vea mejor.' },
+      ],
+    },
+    s3: {
+      h2: 'Tu Página Web Dinámica, visible en toda la red',
+      p1: 'Cada anunciante tiene su propia Página Web Dinámica. Y en www.vetas.com, cualquier banner —esté en la home o en cualquier otra parte del sitio— lleva directo a la Página Web Dinámica de esa empresa.',
+      p2: 'Así, cada click en cualquier parte de la red se convierte en una visita real a la ficha del anunciante: ninguna oportunidad de contacto se pierde en el camino.',
+    },
+    s4: {
+      h2: 'Información que conecta',
+      p1: 'Desde siempre, VETAS busca ser mucho más que una publicación especializada.',
+      quote: 'Queremos ser un punto de encuentro para toda la industria, donde profesionales y empresas puedan descubrir nuevas tecnologías, conocer proveedores, encontrar productos y mantenerse actualizados sobre lo que está sucediendo en el sector.',
+      p2: 'Hoy combinamos la experiencia de más de cuatro décadas de nuestra revista con herramientas digitales que hacen que acceder a esa información sea simple, rápido y esté disponible en el celular, la tablet o la laptop — donde sea que estés.',
+    },
+    s5: {
+      h2: 'Una mirada local, una conexión global',
+      p1: 'Trabajamos para acercar a toda América —de norte a sur— las principales empresas y desarrollos tecnológicos del mundo, participando activamente en los eventos más destacados del sector, estén donde estén.',
+      p2: 'Al mismo tiempo, le damos visibilidad internacional a los fabricantes, proveedores y profesionales de nuestra región. Porque creemos que una industria más conectada genera más oportunidades, mejores decisiones y nuevos negocios.',
+    },
+    closerTag: 'La industria conectada.',
+  },
+  en: {
+    title: 'About us',
+    eyebrow: 'About us',
+    h1: 'We are',
+    lead: 'Since 1980, the leading media outlet for the forestry, wood and furniture industry across the Americas.',
+    intro: [
+      'Since 1980, VETAS has been the leading media outlet for the forestry, wood and furniture industry across the Americas — North, Central and South. We built that position by closely following the sector’s evolution and bringing valuable information to manufacturers, professionals, distributors, importers and suppliers.',
+      'Through VETAS Magazine and our digital ecosystem, we share news, products, technologies, trends and solutions from companies across Argentina, Latin America and international markets.',
+    ],
+    stats: [
+      { value: '1980', label: 'Founded in' },
+      { value: '3', label: 'Simultaneous languages — Spanish, English and Portuguese' },
+      { value: '+120,000', label: 'Registered professional readers across the Americas' },
+    ],
+    s1: {
+      h2: 'A bridge between the industry and its suppliers',
+      dek: 'Our mission is to create connections.',
+      body1: 'We connect furniture makers, woodworkers and everyone in their value chain with manufacturers and suppliers of machinery, tools, hardware, supplies, materials, software, technology and specialized services.',
+      chips: ['Machinery', 'Tools', 'Hardware', 'Supplies', 'Materials', 'Software', 'Technology', 'Specialized services'],
+      body2: 'We take part in and closely follow the industry’s leading trade fairs and events, bringing innovations and companies from around the world to the Latin American market and creating new opportunities for contact and business.',
+    },
+    s2: {
+      h2: 'Two special editions every year',
+      intro: 'Beyond the monthly edition, twice a year we publish special editions designed to give advertisers extra visibility.',
+      editions: [
+        { month: 'February', title: 'Annual Suppliers Guide', desc: 'Featuring mentions of more than 2,000 products from across the industry — the year’s go-to reference for finding suppliers.' },
+        { month: 'August', title: 'Product Index', desc: 'Ads in their own graphic format, different from the rest of the year, designed to make every product stand out.' },
+      ],
+    },
+    s3: {
+      h2: 'Your Dynamic Web Page, visible across the whole network',
+      p1: 'Every advertiser gets their own Dynamic Web Page. And on www.vetas.com, any banner — whether on the home page or anywhere else on the site — leads straight to that company’s Dynamic Web Page.',
+      p2: 'So every click anywhere on the network becomes a real visit to the advertiser’s page: no contact opportunity gets lost along the way.',
+    },
+    s4: {
+      h2: 'Information that connects',
+      p1: 'VETAS has always aimed to be much more than a specialized publication.',
+      quote: 'We want to be a meeting point for the whole industry, where professionals and companies can discover new technologies, find suppliers, find products and stay up to date with what’s happening in the sector.',
+      p2: 'Today we combine more than four decades of our magazine’s experience with digital tools that make that information simple and fast to access — on your phone, tablet or laptop, wherever you are.',
+    },
+    s5: {
+      h2: 'A local view, a global connection',
+      p1: 'We work to bring the world’s leading companies and technological developments to all of the Americas — from north to south — taking an active part in the industry’s most important events, wherever they happen.',
+      p2: 'At the same time, we give international visibility to manufacturers, suppliers and professionals in our region. Because we believe a more connected industry creates more opportunities, better decisions and new business.',
+    },
+    closerTag: 'The industry, connected.',
+  },
+  br: {
+    title: 'Quem somos',
+    eyebrow: 'Quem somos',
+    h1: 'Somos a',
+    lead: 'Desde 1980, o meio líder da indústria florestal, madeireira e moveleira em toda a América.',
+    intro: [
+      'Desde 1980, a VETAS é o meio líder da indústria florestal, madeireira e moveleira em toda a América — do Norte, Central e Sul. Construímos essa posição acompanhando de perto a evolução do setor e levando informação de valor a fabricantes, profissionais, distribuidores, importadores e fornecedores.',
+      'Através da VETAS Magazine e do nosso ecossistema digital, divulgamos novidades, produtos, tecnologias, tendências e soluções de empresas da Argentina, da América Latina e de diferentes mercados internacionais.',
+    ],
+    stats: [
+      { value: '1980', label: 'Ano de fundação' },
+      { value: '3', label: 'Idiomas simultâneos — espanhol, inglês e português' },
+      { value: '+120.000', label: 'Leitores profissionais cadastrados em toda a América' },
+    ],
+    s1: {
+      h2: 'Uma ponte entre a indústria e seus fornecedores',
+      dek: 'Nossa missão é gerar conexões.',
+      body1: 'Aproximamos quem produz móveis, trabalha a madeira ou faz parte da sua cadeia de valor de fabricantes e fornecedores de máquinas, ferramentas, ferragens, insumos, materiais, software, tecnologia e serviços especializados.',
+      chips: ['Máquinas', 'Ferramentas', 'Ferragens', 'Insumos', 'Materiais', 'Software', 'Tecnologia', 'Serviços especializados'],
+      body2: 'Participamos e acompanhamos de perto as principais feiras e eventos da indústria, levando ao mercado latino-americano inovações e empresas do mundo todo e gerando novas oportunidades de contato e negócio.',
+    },
+    s2: {
+      h2: 'Duas edições especiais por ano',
+      intro: 'Além da edição mensal, duas vezes por ano publicamos edições especiais pensadas para dar ainda mais visibilidade ao anunciante.',
+      editions: [
+        { month: 'Fevereiro', title: 'Guia Anual de Fornecedores', desc: 'Com menções a mais de 2.000 produtos de toda a indústria — a referência do ano para encontrar fornecedores.' },
+        { month: 'Agosto', title: 'Índice de Produtos', desc: 'Anúncios em um formato gráfico próprio, diferente do resto do ano, pensado para destacar cada produto.' },
+      ],
+    },
+    s3: {
+      h2: 'Sua Página Web Dinâmica, visível em toda a rede',
+      p1: 'Cada anunciante tem sua própria Página Web Dinâmica. E em www.vetas.com, qualquer banner — esteja na home ou em qualquer outra parte do site — leva direto para a Página Web Dinâmica dessa empresa.',
+      p2: 'Assim, cada clique em qualquer parte da rede vira uma visita real à página do anunciante: nenhuma oportunidade de contato se perde pelo caminho.',
+    },
+    s4: {
+      h2: 'Informação que conecta',
+      p1: 'Desde sempre, a VETAS busca ser muito mais do que uma publicação especializada.',
+      quote: 'Queremos ser um ponto de encontro para toda a indústria, onde profissionais e empresas possam descobrir novas tecnologias, conhecer fornecedores, encontrar produtos e se manter atualizados sobre o que está acontecendo no setor.',
+      p2: 'Hoje combinamos mais de quatro décadas de experiência da nossa revista com ferramentas digitais que tornam essa informação simples e rápida de acessar — no celular, no tablet ou no laptop, onde você estiver.',
+    },
+    s5: {
+      h2: 'Um olhar local, uma conexão global',
+      p1: 'Trabalhamos para aproximar toda a América — de norte a sul — das principais empresas e desenvolvimentos tecnológicos do mundo, participando ativamente dos eventos mais importantes do setor, onde quer que aconteçam.',
+      p2: 'Ao mesmo tempo, damos visibilidade internacional a fabricantes, fornecedores e profissionais da nossa região. Porque acreditamos que uma indústria mais conectada gera mais oportunidades, melhores decisões e novos negócios.',
+    },
+    closerTag: 'A indústria conectada.',
+  },
+};
+
+const c = CONTENT[lang];
+---
+<Base lang={lang} title={c.title} description={c.lead} canonicalPath={ABOUT_BASE[lang]} alternates={ABOUT_BASE} section="none">
+  <article class="about">
+    <header class="about-hero">
+      <div class="wrap about-hero-inner">
+        <p class="about-eyebrow">{c.eyebrow}</p>
+        <h1 class="about-title">{c.h1} <img class="about-title-logo" src="https://www.vetas.com/images/vetaslogo.png" alt="VETAS" width="200" height="61" /></h1>
+        <p class="about-lead">{c.lead}</p>
+      </div>
+    </header>
+
+    <div class="wrap about-body">
+      <section class="about-intro">
+        {c.intro.map((p) => <p>{p}</p>)}
+        <ul class="about-stats" aria-label={c.eyebrow}>
+          {c.stats.map((s) => (
+            <li class="about-stat">
+              <p class="about-stat-value">{s.value}</p>
+              <p class="about-stat-label">{s.label}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="about-section">
+        <h2>{c.s1.h2}</h2>
+        <p class="about-dek">{c.s1.dek}</p>
+        <p>{c.s1.body1}</p>
+        <ul class="about-chips" aria-label={c.s1.h2}>
+          {c.s1.chips.map((p) => <li>{p}</li>)}
+        </ul>
+        <p>{c.s1.body2}</p>
+      </section>
+
+      <section class="about-section">
+        <h2>{c.s2.h2}</h2>
+        <p>{c.s2.intro}</p>
+        <div class="about-editions">
+          {c.s2.editions.map((ed) => (
+            <div class="about-edition">
+              <p class="about-edition-month">{ed.month}</p>
+              <p class="about-edition-title">{ed.title}</p>
+              <p class="about-edition-desc">{ed.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="about-section">
+        <h2>{c.s3.h2}</h2>
+        <p>{c.s3.p1}</p>
+        <p>{c.s3.p2}</p>
+      </section>
+
+      <section class="about-section">
+        <h2>{c.s4.h2}</h2>
+        <p>{c.s4.p1}</p>
+        <blockquote class="about-quote">{c.s4.quote}</blockquote>
+        <p>{c.s4.p2}</p>
+      </section>
+
+      <section class="about-section">
+        <h2>{c.s5.h2}</h2>
+        <p>{c.s5.p1}</p>
+        <p>{c.s5.p2}</p>
+      </section>
+    </div>
+
+    <footer class="about-closer">
+      <img class="about-closer-logo" src="https://www.vetas.com/images/vetaslogo.png" alt="VETAS" width="200" height="61" />
+      <p class="about-closer-tag">{c.closerTag}</p>
+    </footer>
+  </article>
+</Base>
+
+<style>
+  .about-hero {
+    padding: 48px 0 40px;
+    margin-bottom: 8px;
+  }
+  /* Nota: sin max-width propio — si lo tuviera, heredaría el margin:auto de .wrap y se
+     centraría a un ancho distinto que el resto de la página, desalineándose del cuerpo. */
+  .about-eyebrow {
+    margin: 0 0 14px; color: var(--deep); font-weight: 700; font-size: 0.9rem;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .about-title {
+    font-family: var(--serif); font-weight: 500; margin: 0 0 20px; color: var(--ink);
+    font-size: clamp(2.4rem, 5.5vw, 3.6rem); line-height: 1.05; letter-spacing: -0.02em;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 0.2em 0.22em;
+  }
+  .about-title-logo { height: 0.62em; width: auto; display: inline-block; }
+  .about-lead { margin: 0; font-size: 1.25rem; line-height: 1.5; color: var(--ink-soft); max-width: 42ch; }
+
+  .about-body { padding-bottom: 24px; }
+  .about-intro { max-width: 44rem; font-family: var(--serif); font-size: 1.2rem; line-height: 1.65; color: #1b2c20; margin-bottom: 56px; }
+  .about-intro p { margin: 0 0 1.1em; }
+
+  .about-stats { display: flex; flex-wrap: wrap; gap: 28px 40px; list-style: none; margin: 32px 0 0; padding: 24px 0 0; border-top: 1px solid var(--line); }
+  .about-stat { min-width: 140px; }
+  .about-stat-value { font-family: var(--serif); font-weight: 600; font-size: 2.1rem; line-height: 1; color: var(--deep); margin: 0 0 6px; }
+  .about-stat-label { font-family: var(--sans); font-size: 0.86rem; line-height: 1.35; color: var(--ink-soft); margin: 0; max-width: 22ch; }
+
+  .about-section { max-width: 44rem; margin-bottom: 56px; }
+  .about-section h2 {
+    font-family: var(--serif); font-weight: 600; font-size: 1.65rem; line-height: 1.2;
+    letter-spacing: -0.01em; margin: 0 0 18px; padding-top: 18px; border-top: 2px solid var(--ink);
+  }
+  .about-section p { margin: 0 0 1.1em; color: var(--ink-soft); font-size: 1.05rem; line-height: 1.6; }
+  .about-dek { font-family: var(--serif); font-size: 1.3rem !important; color: var(--ink) !important; font-weight: 500; }
+  .about-section strong { color: var(--ink); }
+
+  .about-chips { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 0 0 28px; padding: 0; }
+  .about-chips li {
+    padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px;
+    font-size: 0.88rem; font-weight: 600; color: var(--deep); background: var(--surface);
+  }
+
+  .about-editions { display: grid; gap: 20px; grid-template-columns: 1fr; margin-top: 8px; }
+  @media (min-width: 560px) { .about-editions { grid-template-columns: 1fr 1fr; } }
+  .about-edition { padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .about-edition-month {
+    margin: 0 0 8px; color: var(--deep); font-weight: 700; font-size: 0.8rem;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .about-edition-title { font-family: var(--serif); font-weight: 600; font-size: 1.15rem; margin: 0 0 8px; color: var(--ink); }
+  .about-edition-desc { font-size: 0.95rem; line-height: 1.55; color: var(--ink-soft); margin: 0; }
+
+  .about-quote {
+    margin: 0 0 1.4em; padding: 2px 0 2px 22px; border-left: 4px solid var(--brand);
+    font-family: var(--serif); font-size: 1.3rem; line-height: 1.5; color: var(--ink); font-style: italic;
+  }
+
+  .about-closer {
+    text-align: center; padding: 56px 16px 72px; background: var(--surface); border-top: 1px solid var(--line);
+  }
+  .about-closer-logo { margin: 0 auto 10px; width: 160px; height: auto; }
+  .about-closer-tag { font-family: var(--serif); font-weight: 500; font-size: clamp(1.6rem, 3.6vw, 2.3rem); margin: 0; color: var(--ink); }
+
+  @media (min-width: 768px) {
+    .about-hero { padding: 72px 0 56px; }
+  }
+</style>

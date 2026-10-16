@@ -1,28 +1,53 @@
 # robots.txt para VETAS.com
-# Generado: 2026-01-24
+# Actualizado: 2026-09-26
+
+# Todos los rastreadores comparten las mismas reglas. Los buscadores y los rastreadores de IA se nombran
+# de forma explícita para dejar constancia de que el contenido es de libre acceso.
+# (Un bot con su propio grupo ignora el grupo "*": por eso las reglas van en un solo grupo compartido.)
 
 User-agent: *
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Slurp
+User-agent: DuckDuckBot
+# OpenAI / ChatGPT y SearchGPT
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+# Anthropic / Claude
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+# Google AI (Gemini, AI Overviews)
+User-agent: Google-Extended
+# Perplexity AI
+User-agent: PerplexityBot
+# Meta AI
+User-agent: FacebookBot
+# Apple
+User-agent: Applebot
+# Common Crawl
+User-agent: CCBot
+# Cohere AI
+User-agent: cohere-ai
+# Amazon
+User-agent: Amazonbot
 Allow: /
 
-# Sitemap
-Sitemap: https://www.vetas.com/sitemap.xml
-
-# Bloquear directorios privados o de backup
+# Directorios privados o de backup
 Disallow: /cgi-bin/
 Disallow: /backup/
 Disallow: /tmp/
 Disallow: /admin/
 
-# Permitir motores de búsqueda principales
-User-agent: Googlebot
-Allow: /
+# La API devuelve datos en JSON, no páginas
+Disallow: /api/
 
-User-agent: Bingbot
-Allow: /
+# /web/ es el punto de montaje interno de la aplicación nueva: las páginas ya existen en su URL
+# pública (/noticias, /ferias, ...) y no deben duplicarse. Los estilos y scripts sí tienen que poder
+# leerse para que Google renderice bien las páginas.
+Disallow: /web/
+Allow: /web/_astro/
 
-User-agent: Slurp
-Allow: /
-
-# Crawl-delay para bots agresivos
-User-agent: *
+# Ritmo de rastreo para bots agresivos
 Crawl-delay: 1
+
+Sitemap: https://www.vetas.com/sitemap.xml

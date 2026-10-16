@@ -1,0 +1,159 @@
+---
+import Base from '../layouts/Base.astro';
+import Pagination from './Pagination.astro';
+import GuiaEmpresaCard from './GuiaEmpresaCard.astro';
+import '../styles/guia.css';
+import type { GuiaCategoriaResult } from '../lib/pages';
+import { STRINGS, GUIA_BASE, GUIA_BUSCAR_BASE, LEGACY, type Lang } from '../lib/i18n';
+import { guiaCategoriaUrl } from '../lib/urls';
+
+interface Props {
+  lang: Lang;
+  result: GuiaCategoriaResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const g = t.guia;
+
+const ok = result.status === 'ok';
+const data = ok ? result.data : null;
+
+const categoriaPath = data ? guiaCategoriaUrl(lang, data.categoria.id, data.categoria.nombre) : GUIA_BASE[lang];
+const alternates = data
+  ? {
+      es: `/directorio/${data.categoria.id}`,
+      en: `/en/directory/${data.categoria.id}`,
+      br: `/br/diretorio/${data.categoria.id}`,
+    }
+  : undefined;
+
+// El país activo se lee de la URL (no vuelve en la respuesta como filtro elegido, solo como faceta)
+const paisActivo = Astro.url.searchParams.get('pais') ?? '';
+const paramsFinal = [
+  data?.productoActivo ? `producto=${data.productoActivo.id}` : '',
+  paisActivo ? `pais=${encodeURIComponent(paisActivo)}` : '',
+]
+  .filter(Boolean)
+  .join('&');
+
+const title = data ? `${data.categoria.nombre} — ${g.title}` : g.notFoundTitle;
+const description = data
+  ? `${g.count(data.pagination.total)} de ${data.categoria.nombre.toLowerCase()}. ${g.description}`
+  : g.notFoundText;
+
+const jsonLd = data && data.empresas.length > 0 && {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: data.categoria.nombre,
+  isPartOf: { '@type': 'CollectionPage', name: g.title, url: `${LEGACY}${GUIA_BASE[lang]}` },
+  hasPart: data.empresas.map((e) => ({ '@type': 'Organization', name: e.nombre })),
+};
+---
+<Base
+  lang={lang}
+  title={title}
+  description={description}
+  canonicalPath={categoriaPath}
+  alternates={alternates}
+  hreflang={false}
+  section="guia"
+  noindex={!ok || !!paisActivo}
+>
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+
+  <div class="wrap">
+    {!data && (
+      <div class="state">
+        <h1>{result.status === 'error' ? g.errorTitle : g.notFoundTitle}</h1>
+        <p>{result.status === 'error' ? g.errorText : g.notFoundText}</p>
+        <a class="btn" href={GUIA_BASE[lang]}>{g.backToDirectory}</a>
+      </div>
+    )}
+
+    {data && (
+      <>
+        <nav class="gu-breadcrumb" aria-label={g.breadcrumbHome}>
+          <a href={GUIA_BASE[lang]}>{g.breadcrumbHome}</a>
+          <span aria-hidden="true">/</span>
+          {data.categoria.padre && (
+            <>
+              <a href={guiaCategoriaUrl(lang, data.categoria.padre.id, data.categoria.padre.nombre)}>{data.categoria.padre.nombre}</a>
+              <span aria-hidden="true">/</span>
+            </>
+          )}
+          <span class="is-current">{data.categoria.nombre}</span>
+        </nav>
+
+        <header class="gu-cat-head">
+          <h1>{data.categoria.nombre}{data.productoActivo ? ` · ${data.productoActivo.nombre}` : ''}</h1>
+          <p class="gu-cat-count">{g.count(data.pagination.total)}</p>
+        </header>
+
+        <form class="gu-search" method="get" action={GUIA_BUSCAR_BASE[lang]} role="search">
+          <input type="search" name="q" placeholder={g.searchPlaceholder} aria-label={g.search} maxlength="80" autocomplete="off" />
+          <button type="submit">{g.searchButton}</button>
+        </form>
+
+        {data.productos.length > 0 && (
+          <div class="gu-filters">
+            <h2>{g.filterByProduct}</h2>
+            <ul class="gu-chips">
+              <li>
+                <a class="gu-chip" class:list={{ 'is-active': !data.productoActivo }} href={`${categoriaPath}${paisActivo ? `?pais=${encodeURIComponent(paisActivo)}` : ''}`}>
+                  {g.allProducts}
+                </a>
+              </li>
+              {data.productos.map((p) => {
+                const qs = [`producto=${p.id}`, paisActivo ? `pais=${encodeURIComponent(paisActivo)}` : ''].filter(Boolean).join('&');
+                return (
+                  <li>
+                    <a class="gu-chip" class:list={{ 'is-active': data.productoActivo?.id === p.id }} href={`${categoriaPath}?${qs}`}>
+                      {p.nombre} <span>{p.cantidad}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {data.paises.length > 1 && (
+          <div class="gu-filters">
+            <h2>{g.filterByCountry}</h2>
+            <ul class="gu-chips">
+              <li>
+                <a class="gu-chip" class:list={{ 'is-active': !paisActivo }} href={`${categoriaPath}${data.productoActivo ? `?producto=${data.productoActivo.id}` : ''}`}>
+                  {g.allCountries}
+                </a>
+              </li>
+              {data.paises.map((p) => {
+                const qs = [data.productoActivo ? `producto=${data.productoActivo.id}` : '', `pais=${encodeURIComponent(p.pais)}`].filter(Boolean).join('&');
+                return (
+                  <li>
+                    <a class="gu-chip" class:list={{ 'is-active': paisActivo === p.pais }} href={`${categoriaPath}?${qs}`}>
+                      {p.pais} <span>{p.cantidad}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {data.empresas.length === 0 ? (
+          <div class="gu-empty">
+            <h2>{g.empty}</h2>
+            <p>{g.emptyHint}</p>
+            <a class="btn" href={categoriaPath}>{g.backToDirectory}</a>
+          </div>
+        ) : (
+          <ul class="gu-cards">
+            {data.empresas.map((empresa) => <GuiaEmpresaCard lang={lang} empresa={empresa} />)}
+          </ul>
+        )}
+
+        <Pagination lang={lang} basePath={categoriaPath} page={data.pagination.page} totalPages={data.pagination.totalPages} params={paramsFinal} />
+      </>
+    )}
+  </div>
+</Base>

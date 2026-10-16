@@ -12,12 +12,7 @@ $stm2 = $dbh->prepare("select * from CONFIG where ID=1");
 $stm2->execute();
 $revi=$stm2->fetchrow_hashref;
 
-$stm2 = $dbh->prepare("select * from REVISTAS_CONFIG where REVISTA=$revi->{REVISTA}");
-$stm2->execute();
-$revista=$stm2->fetchrow_hashref;
-$stm2 = $dbh->prepare("select * from REVISTAS_CONFIG where REVISTA=$revi->{MUEBLE}");
-$stm2->execute();
-$mueble=$stm2->fetchrow_hashref;
+
 
 $envi="$ENV{REQUEST_URI}";
 if ($envi =~ m/i=/) {
@@ -34,9 +29,18 @@ else
       }
   }
 
+
+
 $pagina=0;
 
 $rev=$formulario{revista};
+
+$stm2 = $dbh->prepare("select * from REVISTAS_CONFIG where REVISTA=$rev");
+$stm2->execute();
+$revista=$stm2->fetchrow_hashref;
+$stm2 = $dbh->prepare("select * from REVISTAS_CONFIG where REVISTA=$revi->{MUEBLE}");
+$stm2->execute();
+$mueble=$stm2->fetchrow_hashref;
 $pagina=$formulario{pag} if ($formulario{pag}!=0);
 $paginastotal=$revista->{PAGINAS};
 

@@ -1,0 +1,8 @@
+---
+import NewsArticleView from '../../../components/NewsArticleView.astro';
+import { loadArticle } from '../../../lib/pages';
+
+const result = await loadArticle(Astro, 'en');
+if (result instanceof Response) return result;
+---
+<NewsArticleView lang="en" result={result} />

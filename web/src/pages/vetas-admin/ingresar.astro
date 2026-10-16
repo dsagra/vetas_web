@@ -1,0 +1,104 @@
+---
+import Base from '../../layouts/Base.astro';
+import AdminTopbar from '../../components/AdminTopbar.astro';
+import '../../styles/anunciantes.css';
+import '../../styles/admin.css';
+
+// Mismo Client ID que el "Ingresar con Google" del header del sitio (ver CuentaWidget.astro).
+const googleClientId = process.env.GOOGLE_CLIENT_ID ?? import.meta.env.GOOGLE_CLIENT_ID ?? '';
+---
+<Base lang="es" title="Administración" canonicalPath="/vetas-admin/ingresar" section="none" noindex chrome={false}>
+  <AdminTopbar />
+  <div class="wrap anunciantes-wrap">
+    <div class="anun-card">
+      <h1 class="anun-title">Administración de VETAS</h1>
+      <p class="anun-subtitle">Ingresá con tu cuenta de Google o con la clave de administrador.</p>
+
+      {googleClientId && (
+        <div class="admin-google">
+          <div id="google-btn" data-client-id={googleClientId}></div>
+          <p class="admin-google-o">o con la clave</p>
+        </div>
+      )}
+
+      <form id="form-login" class="anun-form" novalidate>
+        <label for="clave">Clave</label>
+        <input id="clave" name="clave" type="password" autocomplete="current-password" required />
+        <p id="error" class="anun-error" hidden></p>
+        <button type="submit" id="btn-submit">Ingresar</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('form-login') as HTMLFormElement;
+    const error = document.getElementById('error') as HTMLParagraphElement;
+    const btn = document.getElementById('btn-submit') as HTMLButtonElement;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      error.hidden = true;
+      btn.disabled = true;
+      btn.textContent = 'Ingresando…';
+      try {
+        const res = await fetch('/api/admin/panel/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clave: (document.getElementById('clave') as HTMLInputElement).value }),
+        });
+        if (res.ok) {
+          window.location.href = '/vetas-admin/panel';
+          return;
+        }
+        const body = await res.json().catch(() => null);
+        error.textContent = body?.message || 'No pudimos iniciar sesión. Probá de nuevo.';
+      } catch {
+        error.textContent = 'No pudimos conectar. Probá de nuevo en un momento.';
+      }
+      error.hidden = false;
+      btn.disabled = false;
+      btn.textContent = 'Ingresar';
+    });
+
+    // "Ingresar con Google": mismo flujo que el login del sitio (Google Identity Services entrega un ID
+    // token al navegador y el backend lo verifica). Solo entra quien tenga ES_ADMIN en SITIO_USUARIOS.
+    interface GoogleId {
+      initialize(o: { client_id: string; callback: (r: { credential: string }) => void }): void;
+      renderButton(el: HTMLElement, o: Record<string, unknown>): void;
+    }
+    const holder = document.getElementById('google-btn');
+    const clientId = holder?.dataset.clientId;
+    if (holder && clientId) {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = () => {
+        const gid = (window as unknown as { google: { accounts: { id: GoogleId } } }).google.accounts.id;
+        gid.initialize({
+          client_id: clientId,
+          callback: async ({ credential }) => {
+            error.hidden = true;
+            try {
+              const res = await fetch('/api/admin/panel/login-google', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ idToken: credential }),
+              });
+              if (res.ok) {
+                window.location.href = '/vetas-admin/panel';
+                return;
+              }
+              const body = await res.json().catch(() => null);
+              error.textContent = body?.message || 'No pudimos iniciar sesión. Probá de nuevo.';
+            } catch {
+              error.textContent = 'No pudimos conectar. Probá de nuevo en un momento.';
+            }
+            error.hidden = false;
+          },
+        });
+        gid.renderButton(holder, { theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
+      };
+      document.head.appendChild(s);
+    }
+  </script>
+</Base>

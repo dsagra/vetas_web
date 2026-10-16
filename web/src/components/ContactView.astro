@@ -1,0 +1,207 @@
+---
+import Base from '../layouts/Base.astro';
+import { CONTACT_BASE, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+// En producción la API está en el mismo dominio; solo en pruebas locales hace falta indicar dónde está
+// (mismo patrón que CompanyView.astro, para el formulario de contacto de la ficha de empresa).
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const recaptchaSiteKey = process.env.RECAPTCHA_SITE_KEY ?? '6LdMFXAUAAAAAB_UlEC3ioDMoEWycTTHiv4Zdavv';
+
+const CONTENT: Record<Lang, {
+  title: string;
+  eyebrow: string;
+  h1: string;
+  lead: string;
+  f: { nombre: string; email: string; telefono: string; empresa: string; pais: string; mensaje: string; send: string };
+  labels: { sending: string; send: string; success: string; errorGeneric: string; errorCaptcha: string; errorTooMany: string; errorUnavailable: string };
+  officesTitle: string;
+  officeLatam: string;
+  officeBrazil: string;
+  required: string;
+}> = {
+  es: {
+    title: 'Contacto',
+    eyebrow: 'Contacto',
+    h1: 'Escribinos',
+    lead: '¿Tenés una consulta o querés sumar tu empresa a VETAS? Contanos y te respondemos a la brevedad.',
+    f: { nombre: 'Nombre completo', email: 'Email', telefono: 'Teléfono', empresa: 'Empresa', pais: 'País', mensaje: 'Mensaje', send: 'Enviar mensaje' },
+    labels: {
+      sending: 'Enviando…',
+      send: 'Enviar mensaje',
+      success: '¡Gracias! Tu mensaje fue enviado, te respondemos a la brevedad.',
+      errorGeneric: 'No pudimos enviar tu mensaje. Probá de nuevo.',
+      errorCaptcha: 'No pudimos verificar que sos una persona. Probá de nuevo.',
+      errorTooMany: 'Demasiados mensajes. Probá de nuevo más tarde.',
+      errorUnavailable: 'El formulario no está disponible en este momento.',
+    },
+    officesTitle: 'Contacto directo',
+    officeLatam: 'Latinoamérica',
+    officeBrazil: 'Brasil',
+    required: '* Campos obligatorios',
+  },
+  en: {
+    title: 'Contact',
+    eyebrow: 'Contact',
+    h1: 'Get in touch',
+    lead: 'Have a question or want to partner with VETAS? Send us a message and we’ll get back to you shortly.',
+    f: { nombre: 'Full name', email: 'Email', telefono: 'Phone', empresa: 'Company', pais: 'Country', mensaje: 'Message', send: 'Send message' },
+    labels: {
+      sending: 'Sending…',
+      send: 'Send message',
+      success: 'Thanks! Your message was sent, we’ll get back to you shortly.',
+      errorGeneric: 'We couldn’t send your message. Please try again.',
+      errorCaptcha: 'We couldn’t verify you’re not a robot. Please try again.',
+      errorTooMany: 'Too many messages. Please try again later.',
+      errorUnavailable: 'The form isn’t available right now.',
+    },
+    officesTitle: 'Direct contact',
+    officeLatam: 'Latin America',
+    officeBrazil: 'Brazil',
+    required: '* Required fields',
+  },
+  br: {
+    title: 'Contato',
+    eyebrow: 'Contato',
+    h1: 'Fale conosco',
+    lead: 'Tem uma dúvida ou quer ser parceiro da VETAS? Mande sua mensagem e responderemos em breve.',
+    f: { nombre: 'Nome completo', email: 'E-mail', telefono: 'Telefone', empresa: 'Empresa', pais: 'País', mensaje: 'Mensagem', send: 'Enviar mensagem' },
+    labels: {
+      sending: 'Enviando…',
+      send: 'Enviar mensagem',
+      success: 'Obrigado! Sua mensagem foi enviada, responderemos em breve.',
+      errorGeneric: 'Não conseguimos enviar sua mensagem. Tente novamente.',
+      errorCaptcha: 'Não conseguimos verificar que você não é um robô. Tente novamente.',
+      errorTooMany: 'Muitas mensagens. Tente novamente mais tarde.',
+      errorUnavailable: 'O formulário não está disponível no momento.',
+    },
+    officesTitle: 'Contato direto',
+    officeLatam: 'América Latina',
+    officeBrazil: 'Brasil',
+    required: '* Campos obrigatórios',
+  },
+};
+
+const c = CONTENT[lang];
+
+const OFFICES = [
+  { title: 'U.S.A.', names: ['Sebastian A. Sagranichne'], place: 'Miami, FL', phone: '+1-305-968-3936', phoneHref: 'tel:+13059683936', email: 'usa@vetas.com' },
+  { title: c.officeLatam, names: ['Martin D. Sagranichne', 'Monica L. Rabinovich'], place: 'Buenos Aires, Argentina', phone: '+54-11-4803-9650', phoneHref: 'tel:+541148039650', email: 'info@vetas.com' },
+  { title: c.officeBrazil, names: ['Alencar Verona'], place: 'Caxias do Sul, RS', phone: '+55-54-9973-3842', phoneHref: 'tel:+5554997338427', email: 'brasil@vetas.com' },
+];
+
+const data = { lang, api: origin, siteKey: recaptchaSiteKey, labels: c.labels };
+---
+<Base lang={lang} title={c.title} description={c.lead} canonicalPath={CONTACT_BASE[lang]} alternates={CONTACT_BASE} section="none">
+  <article class="contact">
+    <header class="contact-hero">
+      <div class="wrap contact-hero-inner">
+        <p class="contact-eyebrow">{c.eyebrow}</p>
+        <h1 class="contact-title">{c.h1}</h1>
+        <p class="contact-lead">{c.lead}</p>
+      </div>
+    </header>
+
+    <div class="wrap contact-body">
+      <section class="contact-form-card" id="contacto-form">
+        <form novalidate>
+          <div class="ct-fields">
+            <label>{c.f.nombre} *<input type="text" name="nombre" autocomplete="name" maxlength="255" required /></label>
+            <label>{c.f.email} *<input type="email" name="email" autocomplete="email" maxlength="255" required /></label>
+            <label>{c.f.telefono}<input type="tel" name="telefono" autocomplete="tel" maxlength="50" /></label>
+            <label>{c.f.empresa}<input type="text" name="empresa" autocomplete="organization" maxlength="255" /></label>
+            <label class="is-wide">{c.f.pais}<input type="text" name="pais" autocomplete="country-name" maxlength="100" /></label>
+            <label class="is-wide">{c.f.mensaje} *<textarea name="mensaje" rows="6" maxlength="5000" required></textarea></label>
+            <!-- Campo trampa para robots: las personas no lo ven ni lo completan -->
+            <div class="ct-trap" aria-hidden="true"><label>Web<input type="text" name="web" tabindex="-1" autocomplete="off" /></label></div>
+          </div>
+          <p class="ct-form-status" role="status" aria-live="polite"></p>
+          <div class="ct-recaptcha"></div>
+          <button type="submit" class="ct-submit">{c.f.send}</button>
+          <p class="ct-required">{c.required}</p>
+        </form>
+      </section>
+
+      <aside class="contact-offices" aria-label={c.officesTitle}>
+        <h2>{c.officesTitle}</h2>
+        {OFFICES.map((o) => (
+          <div class="contact-office">
+            <h3>{o.title}</h3>
+            {o.names.map((n) => <p class="contact-office-name">{n}</p>)}
+            <p class="contact-office-line">{o.place}</p>
+            <p class="contact-office-line"><a href={o.phoneHref}>{o.phone}</a></p>
+            <p class="contact-office-line"><a href={`mailto:${o.email}`}>{o.email}</a></p>
+          </div>
+        ))}
+      </aside>
+    </div>
+
+    <script type="application/json" id="ct-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+    <script>import '../scripts/contacto.ts';</script>
+  </article>
+</Base>
+
+<style>
+  .contact-hero {
+    padding: 48px 0 40px;
+    margin-bottom: 8px;
+  }
+  /* Nota: sin max-width propio — si lo tuviera, heredaría el margin:auto de .wrap y se
+     centraría a un ancho distinto que el resto de la página, desalineándose del formulario
+     de abajo. El ancho de línea del texto ya lo acota cada elemento (.contact-lead). */
+  .contact-eyebrow {
+    margin: 0 0 14px; color: var(--deep); font-weight: 700; font-size: 0.9rem;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .contact-title {
+    font-family: var(--serif); font-weight: 500; margin: 0 0 16px; color: var(--ink);
+    font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1.05; letter-spacing: -0.02em;
+  }
+  .contact-lead { margin: 0; font-size: 1.15rem; line-height: 1.5; color: var(--ink-soft); max-width: 42ch; }
+
+  .contact-body { display: grid; gap: 40px; padding-bottom: 64px; align-items: start; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .contact-body { grid-template-columns: minmax(0, 1fr) 320px; gap: 56px; } }
+
+  .contact-form-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 24px 22px 28px; }
+  .ct-fields { display: grid; gap: 16px 20px; }
+  @media (min-width: 560px) { .ct-fields { grid-template-columns: 1fr 1fr; } .ct-fields .is-wide { grid-column: 1 / -1; } }
+  .ct-fields label { display: grid; gap: 6px; font-weight: 600; font-size: 0.92rem; color: var(--ink); }
+  .ct-fields input, .ct-fields textarea {
+    width: 100%; padding: 11px 12px; color: var(--ink); background: #fff; border: 1px solid #b9c3b3;
+    border-radius: 6px; font: inherit; font-weight: 400;
+  }
+  .ct-fields input:focus-visible, .ct-fields textarea:focus-visible { outline: 3px solid var(--deep); outline-offset: 1px; border-color: var(--deep); }
+  .ct-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+  .ct-form-status { min-height: 1.4em; margin: 16px 0 4px; font-weight: 600; }
+  .ct-form-status.is-error { color: #b3261e; }
+  .ct-form-status.is-ok { color: var(--deep); }
+
+  .ct-submit {
+    margin-top: 4px; padding: 12px 24px; background: var(--brand); color: var(--forest); border: none;
+    border-radius: var(--radius); font-weight: 700; font-size: 1rem; cursor: pointer;
+  }
+  .ct-submit:hover { background: var(--forest); color: #fff; }
+  .ct-submit[disabled] { opacity: 0.6; cursor: progress; }
+  .ct-required { margin: 10px 0 0; font-size: 0.82rem; color: var(--ink-soft); }
+
+  .contact-offices h2 {
+    font-family: var(--serif); font-weight: 600; font-size: 1.1rem; margin: 0 0 16px;
+    padding-bottom: 10px; border-bottom: 2px solid var(--ink);
+  }
+  .contact-office { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .contact-office:last-child { border-bottom: none; }
+  .contact-office h3 { font-family: var(--serif); font-weight: 600; font-size: 1rem; margin: 0 0 6px; color: var(--deep); }
+  .contact-office-name { margin: 0 0 2px; font-size: 0.9rem; font-weight: 600; color: var(--ink); }
+  .contact-office-line { margin: 2px 0; font-size: 0.9rem; color: var(--ink-soft); }
+  .contact-office-line a { color: var(--ink-soft); }
+  .contact-office-line a:hover { color: var(--deep); }
+
+  @media (min-width: 768px) {
+    .contact-hero { padding: 64px 0 48px; }
+  }
+</style>

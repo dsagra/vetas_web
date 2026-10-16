@@ -1,0 +1,147 @@
+/**
+ * Guarda en disco las fotos y catálogos que suben los anunciantes desde "Mis productos" del panel.
+ * Requiere CLIENTES_DIR (ver .env.example): sin esa variable, el panel puede seguir mostrando fotos ya
+ * existentes (se sirven por HTTP desde MEDIA_BASE_URL) pero no puede guardar nada nuevo.
+ *
+ * Las imágenes se procesan con sharp (mismo patrón de carga perezosa que revistas.service.ts): si sharp
+ * no está disponible en el hosting, se guarda el archivo original tal cual, sin redimensionar. El límite
+ * de tamaño de multer ya evita que eso sea un problema serio de disco.
+ */
+import fs from 'fs';
+import path from 'path';
+import config from '../config/config';
+
+export class ClientesDirNoConfigurado extends Error {
+  constructor() {
+    super('CLIENTES_DIR no está configurado: no se pueden guardar fotos ni catálogos todavía.');
+  }
+}
+
+export class NotasDirNoConfigurado extends Error {
+  constructor() {
+    super('NOTAS_DIR no está configurado: no se puede guardar la foto de la noticia todavía.');
+  }
+}
+
+const dirOMuere = (): string => {
+  if (!config.media.clientesDir) throw new ClientesDirNoConfigurado();
+  return config.media.clientesDir;
+};
+
+const notasDirOMuere = (): string => {
+  if (!config.media.notasDir) throw new NotasDirNoConfigurado();
+  return config.media.notasDir;
+};
+
+type SharpFn = typeof import('sharp');
+let sharpModulo: SharpFn | null | undefined;
+const cargarSharp = async (): Promise<SharpFn | null> => {
+  if (sharpModulo !== undefined) return sharpModulo;
+  try {
+    sharpModulo = (await import('sharp')).default;
+  } catch (error) {
+    sharpModulo = null;
+    console.error('sharp no está disponible: las fotos de productos se guardan sin optimizar:', (error as Error).message);
+  }
+  return sharpModulo;
+};
+
+const ANCHO_MAX = 1600;
+
+/** Escritura atómica (tmp + rename): evita servir un archivo a medio escribir si el proceso se corta. */
+const escribirAtomico = (destino: string, datos: Buffer): void => {
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  const tmp = `${destino}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, datos);
+  fs.renameSync(tmp, destino);
+};
+
+const JPEG = Buffer.from([0xff, 0xd8, 0xff]);
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const RIFF = Buffer.from('RIFF', 'ascii');
+const WEBP = Buffer.from('WEBP', 'ascii');
+
+/** Chequeo de bytes mágicos: el mimetype que manda el navegador se puede falsear, esto no. */
+export const pareceImagen = (buf: Buffer): boolean =>
+  buf.subarray(0, 3).equals(JPEG) || buf.subarray(0, 4).equals(PNG) || (buf.subarray(0, 4).equals(RIFF) && buf.subarray(8, 12).equals(WEBP));
+
+export const parecePdf = (buf: Buffer): boolean => buf.subarray(0, 4).toString('ascii') === '%PDF';
+
+/** Guarda la foto de un producto como {id}.jpg (mismo nombre que ya usa el sitio como fallback cuando
+ *  FOTOS.ARCHIVO es NULL, así no hace falta tocar esa columna). Redimensiona a un ancho máximo razonable. */
+export const guardarFotoProducto = async (id: number, buf: Buffer): Promise<void> => {
+  const destino = path.join(dirOMuere(), 'fotos', `${id}.jpg`);
+  const sharp = await cargarSharp();
+  if (!sharp) return escribirAtomico(destino, buf);
+  const jpg = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 })
+    .rotate()
+    .resize({ width: ANCHO_MAX, withoutEnlargement: true })
+    .jpeg({ quality: 85 })
+    .toBuffer();
+  escribirAtomico(destino, jpg);
+};
+
+export const borrarFotoProducto = (id: number): void => {
+  try {
+    fs.unlinkSync(path.join(dirOMuere(), 'fotos', `${id}.jpg`));
+  } catch {
+    // ya no estaba o CLIENTES_DIR no está configurado: no es un error que deba frenar el borrado del registro
+  }
+};
+
+/** Catálogo en PDF: se guarda tal cual, sin procesar. Devuelve la URL pública para guardar en FOTOS.CATALOGO. */
+export const guardarCatalogoProducto = (id: number, buf: Buffer): string => {
+  escribirAtomico(path.join(dirOMuere(), 'catalogos', `${id}.pdf`), buf);
+  return `${config.media.baseUrl}/clientes/catalogos/${id}.pdf`;
+};
+
+export const borrarCatalogoProducto = (id: number): void => {
+  try {
+    fs.unlinkSync(path.join(dirOMuere(), 'catalogos', `${id}.pdf`));
+  } catch {
+    // idem
+  }
+};
+
+/** Medida fija con la que VETAS recorta los logos a mano hoy; el recorte cuadrado/apaisado ya lo elige
+ *  el anunciante en el navegador (Cropper.js), esto solo garantiza el tamaño final exacto igual. */
+export const ANCHO_LOGO = 174;
+export const ALTO_LOGO = 50;
+
+/** Guarda el logo como {id}.jpg (USUARIOS.ID, no hay columna de nombre de archivo para el logo: siempre
+ *  es esa ruta fija, a diferencia de las fotos de producto). Fuerza el tamaño exacto 174x50 con `fit:
+ *  'cover'`, así da igual el recorte que haya hecho el navegador: nunca sale un logo con otra medida. */
+export const guardarLogo = async (id: number, buf: Buffer): Promise<void> => {
+  const destino = path.join(dirOMuere(), 'logos', `${id}.jpg`);
+  const sharp = await cargarSharp();
+  if (!sharp) return escribirAtomico(destino, buf);
+  const jpg = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 })
+    .rotate()
+    .resize(ANCHO_LOGO, ALTO_LOGO, { fit: 'cover' })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  escribirAtomico(destino, jpg);
+};
+
+/** Guarda la foto de portada de una noticia como {notaId}_1.jpg — mismo nombre que ya usa el sitio como
+ *  respaldo cuando la noticia no tiene fila en NOTAS_FOTOS (ver fotoDefault en noticias.service.ts), así
+ *  no hace falta tocar esa tabla para las noticias nuevas del panel. */
+export const guardarFotoNoticia = async (notaId: number, buf: Buffer): Promise<void> => {
+  const destino = path.join(notasDirOMuere(), 'fotos', `${notaId}_1.jpg`);
+  const sharp = await cargarSharp();
+  if (!sharp) return escribirAtomico(destino, buf);
+  const jpg = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 })
+    .rotate()
+    .resize({ width: ANCHO_MAX, withoutEnlargement: true })
+    .jpeg({ quality: 85 })
+    .toBuffer();
+  escribirAtomico(destino, jpg);
+};
+
+export const borrarFotoNoticia = (notaId: number): void => {
+  try {
+    fs.unlinkSync(path.join(notasDirOMuere(), 'fotos', `${notaId}_1.jpg`));
+  } catch {
+    // ya no estaba o NOTAS_DIR no está configurado: no es un error que deba frenar el borrado del registro
+  }
+};

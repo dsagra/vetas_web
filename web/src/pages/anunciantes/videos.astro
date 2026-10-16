@@ -1,0 +1,245 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Mis videos" canonicalPath="/anunciantes/videos" section="none" noindex chrome={false}>
+  <AnunciantesTopbar activo="videos" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="videos-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Mis videos</h1>
+          <p class="anun-subtitle">Los videos de YouTube que se ven en tu Página Web Dinámica de la revista y la guía.</p>
+        </div>
+        <a href="/anunciantes/panel" class="anun-btn-secundario">Volver a estadísticas</a>
+      </div>
+
+      <div class="anun-productos-toolbar">
+        <span class="anun-productos-contador" id="contador"></span>
+        <button type="button" id="btn-agregar" class="anun-btn-agregar">+ Agregar video</button>
+      </div>
+
+      <div id="grid" class="anun-productos-grid"></div>
+
+      <div id="vacio" class="anun-vacio-productos" hidden>
+        <p>Todavía no cargaste ningún video. Agregá el primero con el botón de arriba.</p>
+      </div>
+
+      <div id="form-wrap" class="anun-perfil-grupo" hidden>
+        <h2 id="form-titulo">Agregar video</h2>
+        <form id="form-video">
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="video">Link o ID de YouTube *</label>
+              <input type="text" id="video" name="video" required maxlength="500" placeholder="https://youtube.com/watch?v=..." />
+              <span class="anun-archivo-actual">Podés pegar la URL completa o solo el ID del video.</span>
+              <img id="video-preview" class="anun-imagen-preview" hidden alt="Miniatura del video" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label class="anun-checkbox-linea">
+                <input type="checkbox" id="portada" /> Usar como video de portada de mi Página Web Dinámica
+              </label>
+              <span class="anun-archivo-actual">Como mucho uno puede ser portada — si marcás este, se le saca la marca al que la tuviera.</span>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="titulo">Título — Español (opcional)</label>
+              <input type="text" id="titulo" name="titulo" maxlength="300" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="tituloEn">Título — Inglés (opcional)</label>
+              <input type="text" id="tituloEn" name="tituloEn" maxlength="300" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="tituloBr">Título — Portugués (opcional)</label>
+              <input type="text" id="tituloBr" name="tituloBr" maxlength="300" />
+            </div>
+          </div>
+          <div class="anun-perfil-acciones">
+            <button type="submit" id="btn-guardar-video" class="anun-perfil-guardar">Guardar</button>
+            <button type="button" id="btn-cancelar" class="anun-btn-secundario">Cancelar</button>
+            <span id="msg" class="anun-perfil-msg" role="status"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar tus videos. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <script>
+    interface Video {
+      id: number;
+      video: string;
+      titulo: string;
+      tituloEn: string;
+      tituloBr: string;
+      portada: boolean;
+    }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const miniatura = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+
+    // Mismo patrón que idYoutube() en el backend (empresas.service.ts): acepta una URL completa o el ID
+    // crudo, para mostrar la vista previa sin esperar la respuesta del servidor.
+    const idYoutube = (raw: string): string | null => {
+      const v = raw.trim();
+      if (/^[\w-]{11}$/.test(v)) return v;
+      const m = /(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/.exec(v);
+      return m ? m[1] : null;
+    };
+
+    const pedir = async <T,>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data as T;
+    };
+
+    let videos: Video[] = [];
+    let editandoId: number | null = null;
+    const LIMITE = 20;
+
+    function renderGrid() {
+      const cantidad = videos.length === 1 ? '1 video cargado' : `${videos.length} videos cargados`;
+      $('contador').textContent = videos.length >= LIMITE - 5 ? `${cantidad} (máximo ${LIMITE})` : cantidad;
+      const grid = $('grid');
+      $('vacio').hidden = videos.length > 0;
+      grid.innerHTML = videos
+        .map(
+          (v) => `
+        <div class="anun-producto-card">
+          <img class="anun-producto-img" src="${miniatura(v.video)}" alt="" loading="lazy" />
+          ${v.portada ? '<span class="anun-video-portada">★ Portada</span>' : ''}
+          <div class="anun-producto-cuerpo">
+            <p class="anun-producto-desc">${v.titulo ? escapar(v.titulo) : '<em>Sin título</em>'}</p>
+          </div>
+          <div class="anun-producto-acciones">
+            <button type="button" data-accion="editar" data-id="${v.id}">Editar</button>
+            <button type="button" data-accion="eliminar" data-id="${v.id}" class="eliminar">Eliminar</button>
+          </div>
+        </div>`
+        )
+        .join('');
+    }
+
+    async function cargarTodo() {
+      const datos = await pedir<Video[]>('/api/anunciantes/videos');
+      if (!datos) throw new Error('sin datos');
+      videos = datos;
+      renderGrid();
+      $('cargando').hidden = true;
+      $('videos-contenido').hidden = false;
+    }
+
+    const inputVideo = $('video') as HTMLInputElement;
+    inputVideo.addEventListener('input', () => {
+      const id = idYoutube(inputVideo.value);
+      const preview = $('video-preview') as HTMLImageElement;
+      if (id) {
+        preview.src = miniatura(id);
+        preview.hidden = false;
+      } else {
+        preview.hidden = true;
+        preview.src = '';
+      }
+    });
+
+    function abrirFormulario(video: Video | null) {
+      editandoId = video?.id ?? null;
+      $('form-titulo').textContent = video ? 'Editar video' : 'Agregar video';
+      inputVideo.value = video?.video ?? '';
+      inputVideo.dispatchEvent(new Event('input'));
+      ($('portada') as HTMLInputElement).checked = video?.portada ?? false;
+      ($('titulo') as HTMLInputElement).value = video?.titulo ?? '';
+      ($('tituloEn') as HTMLInputElement).value = video?.tituloEn ?? '';
+      ($('tituloBr') as HTMLInputElement).value = video?.tituloBr ?? '';
+      $('msg').textContent = '';
+      $('form-wrap').hidden = false;
+      $('form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cerrarFormulario() {
+      $('form-wrap').hidden = true;
+      editandoId = null;
+    }
+
+    $('btn-agregar').addEventListener('click', () => {
+      if (videos.length >= LIMITE) {
+        alert(`Llegaste al máximo de ${LIMITE} videos. Borrá alguno para poder agregar otro.`);
+        return;
+      }
+      abrirFormulario(null);
+    });
+    $('btn-cancelar').addEventListener('click', cerrarFormulario);
+
+    $('form-video').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('btn-guardar-video') as HTMLButtonElement;
+      btn.disabled = true;
+      $('msg').textContent = 'Guardando…';
+      $('msg').className = 'anun-perfil-msg';
+
+      const datos = {
+        video: inputVideo.value,
+        portada: (($('portada') as HTMLInputElement).checked),
+        titulo: ($('titulo') as HTMLInputElement).value,
+        tituloEn: ($('tituloEn') as HTMLInputElement).value,
+        tituloBr: ($('tituloBr') as HTMLInputElement).value,
+      };
+
+      try {
+        const url = editandoId ? `/api/anunciantes/videos/${editandoId}` : '/api/anunciantes/videos';
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+        const json = await res.json();
+        if (!res.ok) {
+          $('msg').textContent = json.message || 'No se pudo guardar el video.';
+          $('msg').className = 'anun-perfil-msg error';
+          return;
+        }
+        cerrarFormulario();
+        await cargarTodo();
+      } catch {
+        $('msg').textContent = 'No se pudo guardar. Probá de nuevo.';
+        $('msg').className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('grid').addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-accion]');
+      if (!btn) return;
+      const id = parseInt(btn.dataset.id as string, 10);
+      const accion = btn.dataset.accion;
+
+      if (accion === 'editar') {
+        const video = videos.find((v) => v.id === id);
+        if (video) abrirFormulario(video);
+        return;
+      }
+      if (accion === 'eliminar') {
+        if (!confirm('¿Eliminar este video? No se puede deshacer.')) return;
+        await fetch(`/api/anunciantes/videos/${id}/eliminar`, { method: 'POST' });
+        await cargarTodo();
+      }
+    });
+
+    (async () => {
+      const me = await pedir('/api/anunciantes/me');
+      if (!me) {
+        window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+      await cargarTodo();
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

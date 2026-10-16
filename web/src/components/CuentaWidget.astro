@@ -1,0 +1,60 @@
+---
+// "Ingresar con Google" — por ahora la cuenta no desbloquea ninguna función, es la base para lo que se
+// agregue después. El estado de sesión se chequea del lado del navegador (GET /api/auth/me), no server-side:
+// la cookie es httpOnly y el backend es quien la firma/verifica, así que no hay forma de leerla acá en SSR
+// sin pedírsela al backend — y ese pedido, hecho desde el navegador (no desde el servidor de la web),
+// evita el problema de loopback que ya tuvimos con otras llamadas server-to-server.
+import type { Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const googleClientId = process.env.GOOGLE_CLIENT_ID ?? import.meta.env.GOOGLE_CLIENT_ID ?? '';
+
+const TEXTOS: Record<Lang, { ingresar: string; conGoogle: string; cerrarSesion: string; cargando: string; noDisponible: string }> = {
+  es: { ingresar: 'Ingresar', conGoogle: 'Ingresá con tu cuenta de Google', cerrarSesion: 'Cerrar sesión', cargando: 'Cargando…', noDisponible: 'El login no está disponible en este momento.' },
+  en: { ingresar: 'Sign in', conGoogle: 'Sign in with your Google account', cerrarSesion: 'Sign out', cargando: 'Loading…', noDisponible: 'Sign-in isn’t available right now.' },
+  br: { ingresar: 'Entrar', conGoogle: 'Entre com sua conta do Google', cerrarSesion: 'Sair', cargando: 'Carregando…', noDisponible: 'O login não está disponível no momento.' },
+};
+const t = TEXTOS[lang];
+const data = { api: origin, googleClientId, lang, labels: t };
+---
+<button class="topbar-link topbar-toggle cuenta-toggle" type="button" aria-haspopup="true" aria-expanded="false" id="cuenta-toggle">
+  <span class="cuenta-toggle-texto">{t.ingresar}</span>
+</button>
+<div class="topbar-menu cuenta-menu" aria-labelledby="cuenta-toggle">
+  <div class="cuenta-estado cuenta-estado-afuera">
+    <p class="cuenta-texto">{t.conGoogle}</p>
+    <div id="google-btn"></div>
+  </div>
+  <div class="cuenta-estado cuenta-estado-adentro" hidden>
+    <div class="cuenta-perfil">
+      <img class="cuenta-avatar" id="cuenta-avatar" alt="" width="32" height="32" />
+      <div>
+        <p class="cuenta-nombre" id="cuenta-nombre"></p>
+        <p class="cuenta-email" id="cuenta-email"></p>
+      </div>
+    </div>
+    <button class="cuenta-salir" type="button" id="cuenta-salir">{t.cerrarSesion}</button>
+  </div>
+</div>
+
+<script type="application/json" id="cuenta-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+<script>import '../scripts/cuenta.ts';</script>
+
+<style>
+  .cuenta-menu { min-width: 15rem; padding: 0.9rem; }
+  .cuenta-texto { margin: 0 0 0.6rem; font-size: 0.85rem; color: #42513f; }
+  .cuenta-perfil { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; }
+  .cuenta-avatar { border-radius: 50%; display: block; background: #e2e7dc; }
+  .cuenta-nombre { margin: 0; font-weight: 600; font-size: 0.88rem; color: #14281b; }
+  .cuenta-email { margin: 0; font-size: 0.78rem; color: #7c8a76; }
+  .cuenta-salir {
+    width: 100%; padding: 0.5rem; background: #f2f4ef; color: #14281b; border: 1px solid #b9c3b3;
+    border-radius: 6px; font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+  }
+  .cuenta-salir:hover { background: #e2e7dc; }
+</style>

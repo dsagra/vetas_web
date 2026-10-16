@@ -1,0 +1,83 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/guia.css';
+import type { GuiaArbolResult } from '../lib/pages';
+import { STRINGS, GUIA_BASE, GUIA_BUSCAR_BASE, LEGACY, type Lang } from '../lib/i18n';
+import { guiaCategoriaUrl } from '../lib/urls';
+
+interface Props {
+  lang: Lang;
+  result: GuiaArbolResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const g = t.guia;
+const ok = result.status === 'ok';
+const familias = ok ? result.familias : [];
+
+const alternates = { es: GUIA_BASE.es, en: GUIA_BASE.en, br: GUIA_BASE.br };
+
+const jsonLd = ok && familias.length > 0 && {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: g.title,
+  description: g.description,
+  hasPart: familias.flatMap((f) =>
+    (f.subcategorias ?? []).map((s) => ({
+      '@type': 'ItemPage',
+      name: s.nombre,
+      url: `${LEGACY}${guiaCategoriaUrl(lang, s.id, s.nombre)}`,
+    }))
+  ),
+};
+---
+<Base lang={lang} title={g.title} description={g.description} canonicalPath={GUIA_BASE[lang]} alternates={alternates} section="guia" noindex={!ok}>
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+
+  <div class="wrap">
+    <div class="gu-hero">
+      <h1 class="gu-title">{g.title}</h1>
+      <p class="gu-subtitle">{g.subtitle}</p>
+      <form class="gu-search" method="get" action={GUIA_BUSCAR_BASE[lang]} role="search">
+        <input type="search" name="q" placeholder={g.searchPlaceholder} aria-label={g.search} maxlength="80" autocomplete="off" />
+        <button type="submit">{g.searchButton}</button>
+      </form>
+    </div>
+
+    {!ok && (
+      <div class="state">
+        <h2>{g.errorTitle}</h2>
+        <p>{g.errorText}</p>
+      </div>
+    )}
+
+    {familias.map((familia) => (
+      <section class="gu-familia">
+        <div class="gu-familia-head">
+          <h2>{familia.nombre}</h2>
+          <span class="gu-familia-count">{g.count(familia.empresas)}</span>
+        </div>
+        <ul class="gu-grid">
+          {(familia.subcategorias ?? []).map((sub) => (
+            <li>
+              <a class="gu-tile" href={guiaCategoriaUrl(lang, sub.id, sub.nombre)}>
+                <img
+                  class="gu-tile-img"
+                  src={`${LEGACY}/guia/fotos/${sub.id}.jpg`}
+                  alt=""
+                  width="120"
+                  height="120"
+                  loading="lazy"
+                  decoding="async"
+                  onerror="this.remove()"
+                />
+                <span class="gu-tile-name">{sub.nombre}</span>
+                <span class="gu-tile-count">{g.count(sub.empresas)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Base>

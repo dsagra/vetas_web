@@ -1,0 +1,46 @@
+---
+import { STRINGS, type Lang } from '../lib/i18n';
+import { empresaUrl } from '../lib/pages';
+import type { EmpresaGuia } from '../lib/api';
+
+interface Props {
+  lang: Lang;
+  empresa: EmpresaGuia;
+  /** "guia" (default) o "buscador": qué origen se registra en las estadísticas del anunciante */
+  origen?: 'guia' | 'buscador';
+  cta?: string;
+}
+const { lang, empresa, origen = 'guia', cta } = Astro.props;
+const t = STRINGS[lang].guia;
+const accion = origen === 'buscador' ? 'BUSCADOR_CLICKS' : 'GUIA_CLICKS';
+const medio = origen === 'buscador' ? 'buscador' : 'guia';
+
+// Mismo seguimiento que usaba guiaresultados.cgi/search.cgi, para que las estadísticas de los anunciantes
+// no cambien. Si la empresa no tiene ficha propia (SINDINAMICA), va directo a su sitio en una pestaña nueva.
+const href =
+  empresa.externo ??
+  empresaUrl(lang, empresa.id, empresa.nombre) +
+    `?c=${accion}&utm_source=web&utm_medium=${medio}&utm_campaign=${encodeURIComponent(empresa.nombre)}`;
+const target = empresa.externo ? '_blank' : undefined;
+const rel = empresa.externo ? 'noopener' : undefined;
+---
+<li class="gu-card">
+  <a class:list={['gu-card-media', { 'is-logo': !empresa.imagen }]} href={href} target={target} rel={rel} tabindex="-1" aria-hidden="true">
+    <img
+      src={empresa.imagen ?? empresa.logo}
+      alt=""
+      width="300"
+      height="225"
+      loading="lazy"
+      decoding="async"
+      data-logo={empresa.logo}
+      onerror="if(this.src!==this.dataset.logo){this.closest('a').classList.add('is-logo');this.src=this.dataset.logo}else{this.closest('a').remove()}"
+    />
+  </a>
+  <div class="gu-card-body">
+    <h3 class="gu-card-name"><a href={href} target={target} rel={rel}>{empresa.nombre}</a></h3>
+    {empresa.pais && <p class="gu-card-country">{empresa.pais}</p>}
+    {empresa.descripcion && <p class="gu-card-desc">{empresa.descripcion}</p>}
+    <a class="gu-card-cta" href={href} target={target} rel={rel}>{cta ?? t.viewCompany}</a>
+  </div>
+</li>

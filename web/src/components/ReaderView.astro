@@ -1,0 +1,186 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/reader.css';
+import type { ReaderResult } from '../lib/pages';
+import { getSiteConfig } from '../lib/api';
+import { STRINGS, MAGAZINE_BASE, REVISTAS_ANTERIORES_BASE, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  result: ReaderResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const r = t.reader;
+
+const revista = result.status === 'ok' ? result.revista : null;
+const cfg = await getSiteConfig();
+const section = revista ? (revista.id === cfg.revista ? 'magazine' : revista.id === cfg.mueble ? 'furniture' : 'none') : 'none';
+
+// En producción la API está en el mismo dominio; solo en desarrollo hace falta indicar dónde está
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const abs = (u: string) => origin + u;
+
+const title = revista ? `${r.title(revista.id)}${revista.mes ? ` · ${revista.mes}` : ''}` : r.notFoundTitle;
+const canonicalPath = revista ? `${MAGAZINE_BASE[lang]}/${revista.id}` : MAGAZINE_BASE[lang];
+const alternates = revista
+  ? { es: `${MAGAZINE_BASE.es}/${revista.id}`, en: `${MAGAZINE_BASE.en}/${revista.id}`, br: `${MAGAZINE_BASE.br}/${revista.id}` }
+  : undefined;
+const primera = revista?.paginas[0];
+
+// Todo lo que necesita el lector en el navegador
+const data =
+  revista && result.status === 'ok'
+    ? {
+        id: revista.id,
+        total: revista.total,
+        ratio: revista.ratio,
+        indice: revista.indice,
+        lang,
+        initial: result.pagina,
+        api: origin,
+        // Solo cuenta visitas cuando la API es la real (mismo dominio); en pruebas locales no
+        count: origin === '',
+        title,
+        contenido: revista.contenido,
+        labels: {
+          page: r.page,
+          of: r.of,
+          visit: r.visit('{name}'),
+          visitGeneric: r.visitGeneric,
+          copied: r.copied,
+          fullscreen: r.fullscreen,
+          exitFullscreen: r.exitFullscreen,
+          contents: r.contents,
+          pages: r.pages,
+        },
+        paginas: revista.paginas.map((p) => ({
+          n: p.n,
+          thumb: abs(p.imagenes.thumb),
+          medium: abs(p.imagenes.medium),
+          large: abs(p.imagenes.large),
+          zonas: p.zonas.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h, href: z.href, nombre: z.cliente?.nombre ?? '' })),
+        })),
+      }
+    : null;
+
+const legacyLink = (l: Lang) => REVISTAS_ANTERIORES_BASE[l];
+
+const icon = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  prev: icon('<path d="M15 5l-7 7 7 7"/>'),
+  next: icon('<path d="M9 5l7 7-7 7"/>'),
+  grid: icon('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'),
+  full: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  zoomIn: icon('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>'),
+  zoomOut: icon('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8 11h6"/>'),
+  link: icon('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  share: icon('<path d="M4 12v7h16v-7M12 16V4M8 8l4-4 4 4"/>'),
+  pdf: icon('<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>'),
+  close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
+};
+
+const jsonLd = revista && {
+  '@context': 'https://schema.org',
+  '@type': 'PublicationIssue',
+  issueNumber: revista.id,
+  url: `https://www.vetas.com${canonicalPath}`,
+  image: primera ? `https://www.vetas.com${primera.imagenes.medium}` : undefined,
+  isPartOf: { '@type': 'Periodical', name: 'Revista VETAS', issn: '0328-3607' },
+  ...(revista.contenido.length > 0 && {
+    hasPart: revista.contenido.map((c) => ({ '@type': 'CreativeWork', name: c.titulo, url: `https://www.vetas.com${canonicalPath}?p=${c.pagina}` })),
+  }),
+};
+---
+<Base
+  lang={lang}
+  title={title}
+  description={revista ? `${title}. ${lang === 'en' ? 'Read the full issue online.' : lang === 'br' ? 'Leia a edição completa online.' : 'Leé la edición completa online.'}` : undefined}
+  image={primera ? abs(primera.imagenes.medium) : undefined}
+  canonicalPath={canonicalPath}
+  alternates={alternates}
+  hreflang={false}
+  section={section}
+  noindex={!revista}
+>
+  {primera && <link slot="head" rel="preload" as="image" href={abs(primera.imagenes.medium)} />}
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+
+  {revista && data ? (
+    <>
+      <section class="reader" id="reader" aria-label={title}>
+        <div class="reader-top">
+          <div class="reader-heading">
+            <h1>{r.title(revista.id)}</h1>
+            {revista.mes && <span class="reader-issue">{revista.mes}</span>}
+          </div>
+          <div class="reader-actions">
+            <button type="button" class="rbtn" data-action="toc" aria-expanded="false" aria-controls="reader-drawer" title={r.pages}>
+              <Fragment set:html={I.grid} /><span class="rbtn-label">{r.pages}</span>
+            </button>
+            {revista.pdf && (
+              <a class="rbtn" href={revista.pdf} target="_blank" rel="noopener" title={r.pdf}>
+                <Fragment set:html={I.pdf} /><span class="rbtn-label">PDF</span>
+              </a>
+            )}
+            <button type="button" class="rbtn" data-action="share" title={r.share} aria-label={r.share}><Fragment set:html={I.share} /></button>
+            <button type="button" class="rbtn" data-action="fullscreen" title={r.fullscreen} aria-label={r.fullscreen}><Fragment set:html={I.full} /></button>
+          </div>
+        </div>
+
+        <div class="reader-main">
+          <button type="button" class="reader-nav is-prev" data-action="prev" aria-label={r.prev}><Fragment set:html={I.prev} /></button>
+          <div class="stage" id="reader-stage" tabindex="0" role="group" aria-roledescription="carousel" aria-label={title}>
+            <div class="zoom" id="reader-zoom"><div class="book" id="reader-book"></div></div>
+          </div>
+          <button type="button" class="reader-nav is-next" data-action="next" aria-label={r.next}><Fragment set:html={I.next} /></button>
+        </div>
+
+        <div class="reader-bar">
+          <output class="reader-count" id="reader-count" for="reader-slider">{revista.paginas.length > 0 ? `1 / ${revista.total}` : ''}</output>
+          <input class="reader-slider" id="reader-slider" type="range" min="1" max={revista.total} value={result.status === 'ok' ? result.pagina : 1} aria-label={r.slider} />
+          <div class="reader-tools">
+            <button type="button" class="rbtn" data-action="zoom-out" title={r.zoomOut} aria-label={r.zoomOut}><Fragment set:html={I.zoomOut} /></button>
+            <button type="button" class="rbtn" data-action="zoom-in" title={r.zoomIn} aria-label={r.zoomIn}><Fragment set:html={I.zoomIn} /></button>
+            <button type="button" class="rbtn" data-action="links" aria-pressed="false" title={r.links} aria-label={r.links}><Fragment set:html={I.link} /></button>
+          </div>
+        </div>
+
+        <aside class="drawer" id="reader-drawer" hidden aria-label={r.pages}>
+          <div class="drawer-head">
+            <h2>{r.pages}</h2>
+            <button type="button" class="rbtn" data-action="close-toc" aria-label={r.close}><Fragment set:html={I.close} /></button>
+          </div>
+          <div class="drawer-body" id="reader-drawer-body"></div>
+        </aside>
+
+        <p class="sr-only" id="reader-live" aria-live="polite"></p>
+      </section>
+
+      <script type="application/json" id="reader-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+
+      <noscript>
+        <div class="wrap reader-noscript">
+          <p>{r.noscript}</p>
+          <ul>
+            {revista.paginas.map((p) => (
+              <li><a href={abs(p.imagenes.large)}>{r.page} {p.n}</a></li>
+            ))}
+          </ul>
+        </div>
+      </noscript>
+
+      <script>
+        import '../scripts/reader.ts';
+      </script>
+    </>
+  ) : (
+    <div class="wrap">
+      <div class="state">
+        <h1>{result.status === 'error' ? r.errorTitle : r.notFoundTitle}</h1>
+        <p>{result.status === 'error' ? r.errorText : r.notFoundText}</p>
+        <a class="btn" href={legacyLink(lang)}>{r.allIssues}</a>
+      </div>
+    </div>
+  )}
+</Base>

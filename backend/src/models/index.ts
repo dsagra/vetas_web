@@ -9,6 +9,7 @@ export { default as AnalyticsBannerClick } from './AnalyticsBannerClick.model';
 export { default as AnalyticsNewsView } from './AnalyticsNewsView.model';
 export { default as AnalyticsNewsClick } from './AnalyticsNewsClick.model';
 export { default as AnalyticsClientAction } from './AnalyticsClientAction.model';
+export { default as AnalyticsCompanyView } from './AnalyticsCompanyView.model';
 
 // Aquí se pueden agregar relaciones entre modelos
 // Por ejemplo:

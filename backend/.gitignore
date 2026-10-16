@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-package-lock.json
 yarn.lock
 
 # Environment variables
@@ -37,3 +36,6 @@ coverage/
 # Temporary files
 *.tmp
 *.temp
+vetas-backend.zip
+cache/
+.scratch/

@@ -1,0 +1,92 @@
+---
+import { STRINGS, ABOUT_BASE, CONTACT_BASE, type Lang } from '../lib/i18n';
+import facebook from '../assets/icons/facebook-f.svg?raw';
+import twitter from '../assets/icons/twitter.svg?raw';
+import instagram from '../assets/icons/instagram.svg?raw';
+import whatsapp from '../assets/icons/whatsapp.svg?raw';
+import pin from '../assets/icons/location-dot.svg?raw';
+import phone from '../assets/icons/phone.svg?raw';
+import mobile from '../assets/icons/mobile-screen-button.svg?raw';
+import envelope from '../assets/icons/envelope.svg?raw';
+import code from '../assets/icons/code.svg?raw';
+
+const { lang } = Astro.props as { lang: Lang };
+const t = STRINGS[lang];
+const year = new Date().getFullYear();
+
+const social = [
+  { name: 'Facebook', href: 'https://www.facebook.com/vetascom', icon: facebook },
+  { name: 'Twitter', href: 'https://twitter.com/vetascom', icon: twitter },
+  { name: 'Instagram', href: 'https://www.instagram.com/vetascom', icon: instagram },
+  { name: 'WhatsApp', href: 'https://wa.me/5491128680234', icon: whatsapp, extra: 'is-whatsapp' },
+];
+
+// Mismos datos que el pie de las páginas CGI (footer.html)
+const offices = [
+  {
+    title: 'U.S.A.',
+    names: ['Sebastian A. Sagranichne'],
+    place: 'Miami, FL',
+    phone: { label: '+1-305-968-3936', href: 'tel:+13059683936', icon: phone },
+    email: 'usa@vetas.com',
+  },
+  {
+    title: t.officeLatam,
+    names: ['Martin D. Sagranichne', 'Monica L. Rabinovich'],
+    place: 'Buenos Aires, Argentina',
+    phone: { label: '+54-11-4803-9650', href: 'tel:+541148039650', icon: phone },
+    email: 'info@vetas.com',
+  },
+  {
+    title: t.officeBrazil,
+    names: ['Alencar Verona'],
+    place: 'Caxias do Sul, RS',
+    phone: { label: '+55-54-9973-3842', href: 'tel:+5554997338427', icon: mobile },
+    email: 'brasil@vetas.com',
+  },
+];
+---
+<footer class="vetas-footer">
+  <div class="vf-content">
+    <div class="vf-container vf-grid">
+      <div class="vf-brand">
+        <p class="vf-logo">VETAS</p>
+        <div class="vf-social">
+          {social.map((s) => (
+            <a class:list={['vf-social-icon', s.extra]} href={s.href} target="_blank" rel="noopener" title={s.name} aria-label={s.name}>
+              <Fragment set:html={s.icon} />
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {offices.map((o) => (
+        <div class="vf-office-cell">
+          <div class="vf-office">
+            <h2 class="vf-office-title">{o.title}</h2>
+            {o.names.map((n) => <p class="vf-office-name">{n}</p>)}
+            <div class="vf-info"><Fragment set:html={pin} /><span>{o.place}</span></div>
+            <div class="vf-info"><Fragment set:html={o.phone.icon} /><a href={o.phone.href}>{o.phone.label}</a></div>
+            <div class="vf-info"><Fragment set:html={envelope} /><a href={`mailto:${o.email}`}>{o.email}</a></div>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <div class="vf-bottom">
+    <div class="vf-container vf-bottom-grid">
+      <p class="vf-copy">&copy; {year} <strong>VETAS</strong>. {t.footerRights}</p>
+      <p class="vf-tech"><Fragment set:html={code} /> {t.footerDesign}: <strong>Damian G. Sagranichne</strong></p>
+      <p class="vf-links">
+        <a href={ABOUT_BASE[lang]}>{t.footerAbout}</a>
+        <span class="vf-sep">|</span>
+        <a href="#">{t.footerPrivacy}</a>
+        <span class="vf-sep">|</span>
+        <a href="#">{t.footerTerms}</a>
+        <span class="vf-sep">|</span>
+        <a href={CONTACT_BASE[lang]}>{t.footerContact}</a>
+      </p>
+    </div>
+  </div>
+</footer>

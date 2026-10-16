@@ -1,0 +1,8 @@
+---
+import FairsIndexView from '../../../components/FairsIndexView.astro';
+import { loadFairs } from '../../../lib/pages';
+
+const result = await loadFairs(Astro, 'br');
+if (result instanceof Response) return result;
+---
+<FairsIndexView lang="br" result={result} />

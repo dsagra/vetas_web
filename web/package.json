@@ -1,0 +1,19 @@
+{
+  "name": "vetas-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18.20.8" },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "start": "node dist/server/entry.mjs",
+    "package:cpanel": "bash scripts/package-cpanel.sh"
+  },
+  "dependencies": {
+    "@astrojs/node": "^9.5.5",
+    "@fontsource-variable/hanken-grotesk": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "astro": "^5"
+  }
+}

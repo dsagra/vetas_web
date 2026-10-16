@@ -1,0 +1,90 @@
+---
+// Página de baja del newsletter. El link del mail trae el token en la URL (?token=...) pero la baja en sí
+// se hace por POST, disparado por este script después de cargar la página — nunca directo desde un link
+// GET: algunos escáneres de seguridad de correo corporativo "clickean" los links de un mail para
+// revisarlos, y eso daría de baja gente sin que lo haya pedido si la baja fuera un simple GET.
+import Base from '../layouts/Base.astro';
+import { UNSUBSCRIBE_BASE, HOME_BASE, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+
+const CONTENT: Record<Lang, {
+  title: string;
+  cargando: string;
+  ok: string;
+  noEncontrado: string;
+  sinToken: string;
+  error: string;
+  volver: string;
+}> = {
+  es: {
+    title: 'Baja de VETAS',
+    cargando: 'Procesando tu baja…',
+    ok: 'Listo, te diste de baja. No vas a recibir más newsletters de VETAS.',
+    noEncontrado: 'No encontramos esa suscripción — puede que ya estuviera dada de baja.',
+    sinToken: 'Este link no es válido.',
+    error: 'No pudimos procesar la baja. Probá de nuevo más tarde.',
+    volver: 'Volver al inicio',
+  },
+  en: {
+    title: 'Unsubscribe from VETAS',
+    cargando: 'Processing your unsubscribe request…',
+    ok: 'Done — you’ve been unsubscribed. You won’t receive VETAS newsletters anymore.',
+    noEncontrado: 'We couldn’t find that subscription — it may already be unsubscribed.',
+    sinToken: 'This link isn’t valid.',
+    error: 'We couldn’t process the request. Please try again later.',
+    volver: 'Back to home',
+  },
+  br: {
+    title: 'Cancelar inscrição VETAS',
+    cargando: 'Processando seu cancelamento…',
+    ok: 'Pronto — sua inscrição foi cancelada. Você não vai mais receber newsletters da VETAS.',
+    noEncontrado: 'Não encontramos essa inscrição — pode já estar cancelada.',
+    sinToken: 'Este link não é válido.',
+    error: 'Não conseguimos processar o cancelamento. Tente novamente mais tarde.',
+    volver: 'Voltar ao início',
+  },
+};
+
+const c = CONTENT[lang];
+const data = { api: origin, labels: c };
+---
+<Base lang={lang} title={c.title} canonicalPath={UNSUBSCRIBE_BASE[lang]} alternates={UNSUBSCRIBE_BASE} section="none" noindex>
+  <div class="wrap">
+    <div class="state">
+      <h1 id="baja-titulo">{c.cargando}</h1>
+      <p id="baja-mensaje"></p>
+      <a href={HOME_BASE[lang]} class="btn">{c.volver}</a>
+    </div>
+  </div>
+
+  <script type="application/json" id="baja-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  <script>
+    interface Labels { ok: string; noEncontrado: string; sinToken: string; error: string }
+    const dataEl = document.getElementById('baja-data');
+    const data: { api: string; labels: Labels } = JSON.parse(dataEl?.textContent || '{}');
+    const titulo = document.getElementById('baja-titulo')!;
+    const token = new URLSearchParams(location.search).get('token') || '';
+
+    (async () => {
+      if (!token) {
+        titulo.textContent = data.labels.sinToken;
+        return;
+      }
+      try {
+        const res = await fetch(`${data.api}/api/suscripcion/baja`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ token }),
+        });
+        titulo.textContent = res.ok ? data.labels.ok : res.status === 404 ? data.labels.noEncontrado : data.labels.error;
+      } catch {
+        titulo.textContent = data.labels.error;
+      }
+    })();
+  </script>
+</Base>

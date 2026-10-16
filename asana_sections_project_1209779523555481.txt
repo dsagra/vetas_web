@@ -1,0 +1,60 @@
+===== Obteniendo secciones del proyecto de Asana =====
+Fecha: jueves,  5 de marzo de 2026, 09:06:13 -03
+Proyecto ID: 1209779523555481
+=====================================================
+Consultando API de Asana...
+✅ Secciones obtenidas exitosamente
+
+Listado de secciones:
+=====================
+Total de secciones: 10
+
+📁 INGRESO
+   ID: 1209779523555482
+   Creada: 2025-03-25T03:40:15.293Z
+
+📁 PROCESO
+   ID: 1209779563361047
+   Creada: 2025-03-25T03:48:53.152Z
+
+📁 MEDIA OUT
+   ID: 1209779563361048
+   Creada: 2025-03-25T03:48:59.314Z
+
+📁 ENTREGADO
+   ID: 1209787907694053
+   Creada: 2025-03-25T18:42:40.253Z
+
+📁 REJECTED
+   ID: 1209787907694046
+   Creada: 2025-03-25T18:34:27.366Z
+
+📁 INCOMPLETOS
+   ID: 1209975557791526
+   Creada: 2025-04-14T13:25:44.821Z
+
+📁 REJECTED-ENTREGADOS
+   ID: 1210880456984963
+   Creada: 2025-07-24T14:38:35.282Z
+
+📁 REJECTED-FUERA DE EXCEL
+   ID: 1211067899458370
+   Creada: 2025-08-15T19:06:22.381Z
+
+📁 Test 1
+   ID: 1211308117483918
+   Creada: 2025-09-10T12:48:53.622Z
+
+📁 Test 2
+   ID: 1211308117483919
+   Creada: 2025-09-10T12:49:01.695Z
+
+=====================
+
+Para obtener las tareas de una sección específica, ejecuta:
+./get_asana_section_tasks.sh <SECTION_ID>
+
+Datos completos guardados en: asana_sections_project_1209779523555481.json
+Log guardado en: asana_sections_project_1209779523555481.txt
+
+===== Proceso completado =====

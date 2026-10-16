@@ -1,0 +1,7 @@
+---
+import GuiaBusquedaView from '../../components/GuiaBusquedaView.astro';
+import { loadGuiaBusqueda } from '../../lib/pages';
+
+const result = await loadGuiaBusqueda(Astro, 'es');
+---
+<GuiaBusquedaView lang="es" result={result} />

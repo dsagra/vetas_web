@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import * as analyticsController from '../controllers/analytics.controller';
+import { usuarioOpcional } from '../middlewares/usuarioAuth';
 
 const router = Router();
+
+// Adjunta req.usuario si hay sesión (cookie), sin bloquear a quien no la tenga: el tracking sigue
+// funcionando igual para visitantes anónimos, pero trackSession usa esto para asociar la sesión a la
+// cuenta cuando corresponde (ver analytics.controller.ts).
+router.use(usuarioOpcional);
 
 /**
  * @route   POST /api/analytics/session
@@ -51,6 +57,13 @@ router.post('/news/click', analyticsController.trackNewsClick);
  * @access  Public
  */
 router.post('/client/action', analyticsController.trackClientAction);
+
+/**
+ * @route   POST /api/analytics/company/view
+ * @desc    Registrar que se vio la ficha de una empresa, y desde dónde (revista, guía, noticias, búsqueda...)
+ * @access  Public
+ */
+router.post('/company/view', analyticsController.trackCompanyView);
 
 /**
  * @route   POST /api/analytics/batch

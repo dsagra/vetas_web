@@ -81,8 +81,12 @@ export const iniciarSesionConGoogle = async (idToken: string, lang: LangSuscripc
   const foto = payload.picture ? limpio(payload.picture, 500) : null;
 
   const [existente] = await sequelize.query<UsuarioRow>(
-    'SELECT ID, EMAIL, NOMBRE, FOTO FROM SITIO_USUARIOS WHERE GOOGLE_ID = :googleId LIMIT 1',
-    { replacements: { googleId }, type: QueryTypes.SELECT }
+    // Si un admin le dio acceso por email antes de que entrara por primera vez, existe una fila con
+    // GOOGLE_ID provisorio ('pendiente:<md5 del email>', ver admin-panel.service.ts): se la adopta acá en vez de
+    // crear una cuenta duplicada.
+    `SELECT ID, EMAIL, NOMBRE, FOTO FROM SITIO_USUARIOS WHERE GOOGLE_ID = :googleId OR GOOGLE_ID = CONCAT('pendiente:', MD5(:email))
+     ORDER BY (GOOGLE_ID = :googleId) DESC LIMIT 1`,
+    { replacements: { googleId, email }, type: QueryTypes.SELECT }
   );
 
   // Nunca interrumpe el login: ya se verificó el token de Google, lo que importa es dejar la sesión
@@ -94,8 +98,8 @@ export const iniciarSesionConGoogle = async (idToken: string, lang: LangSuscripc
 
   if (existente) {
     await sequelize.query(
-      'UPDATE SITIO_USUARIOS SET EMAIL = :email, NOMBRE = :nombre, FOTO = :foto, ULTIMO_LOGIN = NOW() WHERE ID = :id',
-      { replacements: { id: existente.ID, email, nombre, foto }, type: QueryTypes.UPDATE }
+      'UPDATE SITIO_USUARIOS SET GOOGLE_ID = :googleId, EMAIL = :email, NOMBRE = :nombre, FOTO = :foto, ULTIMO_LOGIN = NOW() WHERE ID = :id',
+      { replacements: { id: existente.ID, googleId, email, nombre, foto }, type: QueryTypes.UPDATE }
     );
     await suscribir();
     return { ok: true, sesion: { id: existente.ID, email, nombre, foto }, nuevo: false };

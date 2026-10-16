@@ -129,6 +129,19 @@ sub mostrar_carousel {
     }
 }
 
+# Igual que mostrar_carousel pero devuelve el HTML como string en lugar de imprimirlo
+sub mostrar_carousel_html {
+    my ($dbh, $idioma) = @_;
+    my $out = '';
+    open(my $fh, '>', \$out) or return '';
+    {
+        local *STDOUT = $fh;
+        mostrar_carousel($dbh, $idioma);
+    }
+    close($fh);
+    return $out;
+}
+
 # Subrutina para generar los estilos CSS del carrusel
 # Esta función puede ser llamada para incluir los estilos en el <head>
 sub estilos_css {

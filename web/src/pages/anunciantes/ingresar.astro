@@ -1,0 +1,66 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Ingresar" canonicalPath="/anunciantes/ingresar" section="none" noindex chrome={false}>
+  <AnunciantesTopbar />
+  <div class="wrap anunciantes-wrap">
+    <div class="anun-card">
+      <h1 class="anun-title">Panel de anunciantes</h1>
+      <p class="anun-subtitle">Ingresá con el email y la contraseña que te dio VETAS.</p>
+
+      <form id="form-login" class="anun-form" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required />
+
+        <label for="password">Contraseña</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+
+        <p id="error" class="anun-error" hidden></p>
+
+        <button type="submit" id="btn-submit">Ingresar</button>
+      </form>
+
+      <p class="anun-help">¿No tenés acceso todavía? Escribinos a <a href="mailto:info@vetas.com">info@vetas.com</a>.</p>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('form-login') as HTMLFormElement;
+    const error = document.getElementById('error') as HTMLParagraphElement;
+    const btn = document.getElementById('btn-submit') as HTMLButtonElement;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      error.hidden = true;
+      btn.disabled = true;
+      btn.textContent = 'Ingresando…';
+
+      const email = (document.getElementById('email') as HTMLInputElement).value.trim();
+      const password = (document.getElementById('password') as HTMLInputElement).value;
+
+      try {
+        const res = await fetch('/api/anunciantes/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          error.textContent = body?.message || 'No pudimos iniciar sesión. Probá de nuevo.';
+          error.hidden = false;
+          btn.disabled = false;
+          btn.textContent = 'Ingresar';
+          return;
+        }
+        window.location.href = '/anunciantes/panel';
+      } catch {
+        error.textContent = 'No pudimos conectar. Probá de nuevo en un momento.';
+        error.hidden = false;
+        btn.disabled = false;
+        btn.textContent = 'Ingresar';
+      }
+    });
+  </script>
+</Base>

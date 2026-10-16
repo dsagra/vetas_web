@@ -1,0 +1,80 @@
+---
+import Pagination from './Pagination.astro';
+import GuiaEmpresaCard from './GuiaEmpresaCard.astro';
+import Base from '../layouts/Base.astro';
+import '../styles/guia.css';
+import type { GuiaBusquedaResult } from '../lib/pages';
+import { STRINGS, GUIA_BASE, GUIA_BUSCAR_BASE, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  result: GuiaBusquedaResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const g = t.guia;
+const ok = result.status === 'ok';
+const q = result.q;
+
+const buscarPath = GUIA_BUSCAR_BASE[lang];
+const paisActivo = Astro.url.searchParams.get('pais') ?? '';
+const params = [q ? `q=${encodeURIComponent(q)}` : '', paisActivo ? `pais=${encodeURIComponent(paisActivo)}` : ''].filter(Boolean).join('&');
+
+const title = q ? g.searchResultsFor(q) : g.search;
+---
+<Base lang={lang} title={`${title} — ${g.title}`} canonicalPath={buscarPath} hreflang={false} section="guia" noindex>
+  <div class="wrap">
+    <header class="gu-cat-head">
+      <h1>{title}</h1>
+      {ok && q && <p class="gu-cat-count">{g.count(result.pagination.total)}</p>}
+    </header>
+
+    <form class="gu-search" method="get" action={buscarPath} role="search">
+      <input type="search" name="q" value={q} placeholder={g.searchPlaceholder} aria-label={g.search} maxlength="80" autocomplete="off" />
+      <button type="submit">{g.searchButton}</button>
+    </form>
+
+    {!q && <p class="gu-search-hint">{g.searchHint}</p>}
+
+    {ok && q && result.paises.length > 1 && (
+      <div class="gu-filters">
+        <h2>{g.filterByCountry}</h2>
+        <ul class="gu-chips">
+          <li>
+            <a class="gu-chip" class:list={{ 'is-active': !paisActivo }} href={`${buscarPath}?q=${encodeURIComponent(q)}`}>{g.allCountries}</a>
+          </li>
+          {result.paises.map((p) => (
+            <li>
+              <a class="gu-chip" class:list={{ 'is-active': paisActivo === p.pais }} href={`${buscarPath}?q=${encodeURIComponent(q)}&pais=${encodeURIComponent(p.pais)}`}>
+                {p.pais} <span>{p.cantidad}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    {result.status === 'error' && (
+      <div class="state">
+        <h2>{g.errorTitle}</h2>
+        <p>{g.errorText}</p>
+      </div>
+    )}
+
+    {ok && q && result.empresas.length === 0 && (
+      <div class="gu-empty">
+        <h2>{g.searchEmpty(q)}</h2>
+        <p>{g.emptyHint}</p>
+        <a class="btn" href={GUIA_BASE[lang]}>{g.backToDirectory}</a>
+      </div>
+    )}
+
+    {ok && result.empresas.length > 0 && (
+      <ul class="gu-cards">
+        {result.empresas.map((empresa) => <GuiaEmpresaCard lang={lang} empresa={empresa} />)}
+      </ul>
+    )}
+
+    {ok && q && <Pagination lang={lang} basePath={buscarPath} page={result.pagination.page} totalPages={result.pagination.totalPages} params={params} />}
+  </div>
+</Base>

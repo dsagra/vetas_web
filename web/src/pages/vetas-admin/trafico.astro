@@ -1,0 +1,109 @@
+---
+import Base from '../../layouts/Base.astro';
+import AdminTopbar from '../../components/AdminTopbar.astro';
+import '../../styles/anunciantes.css';
+import '../../styles/admin.css';
+---
+<Base lang="es" title="Tráfico" canonicalPath="/vetas-admin/trafico" section="none" noindex chrome={false}>
+  <AdminTopbar activo="trafico" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="trafico-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Origen del tráfico</h1>
+          <p class="anun-subtitle" id="subtitulo">—</p>
+        </div>
+      </div>
+
+      <div class="anun-rango" id="rango" role="group" aria-label="Rango de fechas">
+        <button type="button" data-dias="3">Últimos 3 días</button>
+        <button type="button" data-dias="14" aria-pressed="true">Últimos 14 días</button>
+        <button type="button" data-dias="30">Últimos 30 días</button>
+      </div>
+
+      <p class="anun-nota">Sirve para detectar tráfico automatizado que se hace pasar por navegadores. La columna <b>"Navegan"</b> es el % de sesiones que vio más de una página: en visitantes reales suele estar entre 20 % y 60 %; un grupo grande con 0 % es casi seguro un bot. Las sesiones ya marcadas como bot por su navegador no se cuentan acá.</p>
+
+      <section class="anun-seccion" style="margin-bottom: 32px;"><h2>Sesiones por día</h2><div id="por-dia" class="admin-tabla-scroll"></div></section>
+      <div class="admin-dos-cols" style="margin-bottom: 32px;">
+        <section class="anun-seccion"><h2>Por país</h2><div id="por-pais" class="admin-tabla-scroll"></div></section>
+        <section class="anun-seccion"><h2>Por página de entrada</h2><div id="por-pagina" class="admin-tabla-scroll"></div></section>
+      </div>
+      <section class="anun-seccion" style="margin-bottom: 32px;"><h2>Por red (rango de IPs)</h2><p class="anun-perfil-intro">Si muchas IPs distintas de una misma red hacen lo mismo, se bloquea la red entera.</p><div id="por-red" class="admin-tabla-scroll"></div></section>
+      <section class="anun-seccion" style="margin-bottom: 32px;"><h2>Por IP</h2><div id="por-ip" class="admin-tabla-scroll"></div></section>
+      <section class="anun-seccion"><h2>Por navegador (user-agent)</h2><div id="por-navegador" class="admin-tabla-scroll"></div></section>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden><p>No pudimos cargar el análisis. Probá recargar la página en un momento.</p></div>
+  </div>
+
+  <script>
+    interface Fila { clave: string; sesiones: number; conNavegacion: number }
+    interface Datos {
+      dias: number;
+      totalSesiones: number;
+      porDia: { fecha: string; sesiones: number }[];
+      porPais: Fila[];
+      porRed: (Fila & { ips: number })[];
+      porIp: (Fila & { pais: string; primera: string; ultima: string })[];
+      porNavegador: Fila[];
+      porPagina: Fila[];
+    }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const numero = (n: number) => n.toLocaleString('es-AR');
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    let dias = 14;
+    let total = 0;
+
+    const pct = (n: number) => (total > 0 ? `${((n / total) * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %` : '—');
+    // Rojo: grupo grande que casi no navega (huele a bot). No es una prueba, es una pista para mirar.
+    const sospechoso = (f: Fila) => f.sesiones >= Math.max(50, total * 0.02) && f.conNavegacion <= 3;
+    const celdaNav = (f: Fila) => `<td${sospechoso(f) ? ' style="color:#b3261e;font-weight:700"' : ''}>${f.conNavegacion} %</td>`;
+
+    function tabla(id: string, cab: string[], filas: string[]) {
+      $(id).innerHTML = filas.length === 0
+        ? '<p class="anun-vacio">Sin datos en este período.</p>'
+        : `<table class="anun-tabla"><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table>`;
+    }
+
+    function render(d: Datos) {
+      total = d.totalSesiones;
+      $('subtitulo').textContent = `${numero(d.totalSesiones)} sesiones en los últimos ${d.dias} días (sin bots declarados).`;
+
+      const maximo = Math.max(1, ...d.porDia.map((x) => x.sesiones));
+      tabla('por-dia', ['Día', 'Sesiones', ''], d.porDia.map((x) => `<tr><td>${x.fecha}</td><td>${numero(x.sesiones)}</td>
+        <td style="width:50%"><span style="display:block;height:10px;border-radius:5px;background:var(--brand);width:${Math.max(1, Math.round((x.sesiones / maximo) * 100))}%"></span></td></tr>`));
+
+      tabla('por-pais', ['País', 'Sesiones', '% del total', 'Navegan'], d.porPais.map((f) => `<tr><td>${escapar(f.clave)}</td><td>${numero(f.sesiones)}</td><td>${pct(f.sesiones)}</td>${celdaNav(f)}</tr>`));
+      tabla('por-pagina', ['Página', 'Sesiones', 'Navegan'], d.porPagina.map((f) => `<tr><td>${escapar(f.clave)}</td><td>${numero(f.sesiones)}</td>${celdaNav(f)}</tr>`));
+      tabla('por-red', ['Red', 'IPs distintas', 'Sesiones', '% del total', 'Navegan'], d.porRed.map((f) => `<tr><td>${escapar(f.clave)}</td><td>${numero(f.ips)}</td><td>${numero(f.sesiones)}</td><td>${pct(f.sesiones)}</td>${celdaNav(f)}</tr>`));
+      tabla('por-ip', ['IP', 'País', 'Sesiones', 'Navegan', 'Primera', 'Última'], d.porIp.map((f) => `<tr><td>${escapar(f.clave)}</td><td>${escapar(f.pais)}</td><td>${numero(f.sesiones)}</td>${celdaNav(f)}<td>${f.primera}</td><td>${f.ultima}</td></tr>`));
+      tabla('por-navegador', ['Navegador (user-agent)', 'Sesiones', '% del total', 'Navegan'], d.porNavegador.map((f) => `<tr><td style="word-break:break-all">${escapar(f.clave)}</td><td>${numero(f.sesiones)}</td><td>${pct(f.sesiones)}</td>${celdaNav(f)}</tr>`));
+    }
+
+    async function cargar() {
+      const res = await fetch(`/api/admin/panel/trafico?dias=${dias}`);
+      if (res.status === 401) { window.location.href = '/vetas-admin/ingresar'; return; }
+      if (!res.ok) throw new Error('sin datos');
+      render((await res.json()).data as Datos);
+      $('cargando').hidden = true;
+      $('trafico-contenido').hidden = false;
+    }
+
+    $('rango').addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-dias]');
+      if (!btn) return;
+      dias = parseInt(btn.dataset.dias as string, 10);
+      $('rango').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      await cargar().catch(() => { $('error').hidden = false; });
+    });
+
+    cargar().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

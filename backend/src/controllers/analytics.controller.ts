@@ -1,3 +1,4 @@
+import { clientIp } from '../utils/request';
 import { Request, Response } from 'express';
 import {
   AnalyticsSession,
@@ -7,6 +8,7 @@ import {
   AnalyticsNewsView,
   AnalyticsNewsClick,
   AnalyticsClientAction,
+  AnalyticsCompanyView,
 } from '../models';
 import crypto from 'crypto';
 
@@ -55,7 +57,6 @@ const detectDeviceType = (userAgent: string): 'desktop' | 'mobile' | 'tablet' | 
 export const trackSession = async (req: Request, res: Response) => {
   try {
     const {
-      user_id,
       referrer,
       landing_page,
       language = 'es',
@@ -63,10 +64,15 @@ export const trackSession = async (req: Request, res: Response) => {
     } = req.body;
 
     const session_id = getSessionId(req);
-    const ip_address = req.ip || req.socket.remoteAddress || '';
+    // clientIp, no req.ip: detrás de Apache/Passenger req.ip es siempre 127.0.0.1 (todas las sesiones quedaban
+    // con la misma IP y no se podía analizar ni bloquear tráfico por origen).
+    const ip_address = clientIp(req);
     const user_agent = req.headers['user-agent'] || '';
     const is_bot_detected = isBot(user_agent);
     const device_type = detectDeviceType(user_agent);
+    // SIEMPRE del lado del servidor (cookie de sesión verificada, ver middlewares/usuarioAuth.ts), nunca
+    // de lo que mande el propio navegador en el body — eso se podía falsificar con cualquier ID.
+    const user_id = req.usuario?.id;
 
     // Buscar o crear sesión
     const [session, created] = await AnalyticsSession.findOrCreate({
@@ -89,10 +95,12 @@ export const trackSession = async (req: Request, res: Response) => {
     });
 
     if (!created) {
-      // Actualizar sesión existente
+      // Actualizar sesión existente. Si se logueó recién a mitad de esta sesión (arrancó anónima), queda
+      // asociada de acá en adelante — nunca se "deslogea" una sesión que ya tenía user_id.
       await session.update({
         session_end: new Date(),
         page_views: (session.page_views || 0) + 1,
+        ...(user_id && !session.user_id ? { user_id } : {}),
       });
     }
 
@@ -106,7 +114,6 @@ export const trackSession = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al trackear sesión',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -162,7 +169,6 @@ export const trackEvent = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al registrar evento',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -207,7 +213,6 @@ export const trackBannerImpression = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al registrar impresión de banner',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -254,7 +259,6 @@ export const trackBannerClick = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al registrar click en banner',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -293,7 +297,6 @@ export const trackNewsView = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al registrar vista de noticia',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -329,7 +332,6 @@ export const trackNewsClick = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al registrar click en noticia',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };
@@ -366,7 +368,47 @@ export const trackClientAction = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al registrar acción de cliente',
-      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+};
+
+const ORIGENES_FICHA = ['revista', 'guia', 'noticias', 'busqueda', 'home', 'banner', 'directo', 'otro'] as const;
+
+/**
+ * Registra que alguien llegó a la ficha de una empresa, y desde dónde (revista, guía, noticias, búsqueda,
+ * home, directo...). Antes esto solo quedaba en las tablas viejas (CONTA_CLIENTES), que el panel de
+ * anunciantes nuevo no lee.
+ */
+export const trackCompanyView = async (req: Request, res: Response) => {
+  try {
+    const { session_id, client_id, source, source_page } = req.body;
+
+    if (!session_id || !client_id) {
+      return res.status(400).json({
+        success: false,
+        message: 'session_id y client_id son requeridos',
+      });
+    }
+
+    const origen = ORIGENES_FICHA.includes(source) ? source : 'otro';
+
+    const vista = await AnalyticsCompanyView.create({
+      session_id,
+      client_id,
+      source: origen,
+      source_page,
+      timestamp: new Date(),
+    });
+
+    res.status(201).json({
+      success: true,
+      view_id: vista.id,
+    });
+  } catch (error) {
+    console.error('Error tracking company view:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al registrar la vista de la ficha',
     });
   }
 };
@@ -419,8 +461,9 @@ export const trackBatch = async (req: Request, res: Response) => {
         }
         results.successful++;
       } catch (err) {
+        console.error('Error en un evento del batch de analytics:', err);
         results.failed++;
-        results.errors.push(err instanceof Error ? err.message : 'Unknown error');
+        results.errors.push(`No se pudo registrar un evento de tipo "${event?.type ?? 'desconocido'}"`);
       }
     }
 
@@ -433,7 +476,6 @@ export const trackBatch = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Error al procesar eventos en batch',
-      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };

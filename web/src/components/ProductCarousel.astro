@@ -1,0 +1,50 @@
+---
+import { STRINGS, type Lang } from '../lib/i18n';
+import { empresaUrl } from '../lib/pages';
+import type { ProductoDestacado } from '../lib/api';
+
+interface Props {
+  lang: Lang;
+  productos: ProductoDestacado[];
+}
+const { lang, productos } = Astro.props;
+const t = STRINGS[lang].home;
+---
+{productos.length > 0 && (
+  <section class="container container-spacing">
+    <h2 class="section-title">{t.productosTitle}</h2>
+    <div class="scrolling-wrapper">
+      {productos.map((p) => {
+        // ProductosDestacados.pm no medía clics de este carrusel, así que "PRODUCTOS_CLICKS" no existe en el
+        // sistema viejo (CONTA_CLIENTES la ignora sin romper nada, ver aAccion()) — pero sí sirve para que el
+        // panel de anunciantes nuevo sepa que esta visita vino del carrusel de la home.
+        const href = `${empresaUrl(lang, p.cliente, p.empresa)}?c=PRODUCTOS_CLICKS`;
+        return (
+          <div class="product-card">
+            <a href={href}>
+              <img
+                src={p.imagen}
+                alt={p.titulo}
+                loading="lazy"
+                decoding="async"
+                class="product-image skeleton"
+                onload="this.classList.remove('skeleton')"
+                onerror="this.classList.remove('skeleton')"
+              />
+            </a>
+            <div class="company-logo-wrapper">
+              <a href={href}>
+                <img src={p.logo} alt={p.empresa} class="company-logo" loading="lazy" onerror="this.style.display='none'" />
+              </a>
+            </div>
+            <div class="card-body">
+              <div class="company-name" title={p.empresa}>{p.empresa}</div>
+              <h3 title={p.titulo}>{p.titulo}</h3>
+              <a href={href} class="btn-view">{t.verProducto}</a>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </section>
+)}

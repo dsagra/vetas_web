@@ -1,0 +1,67 @@
+# VETAS - Revista de la Industria de la Madera y el Mueble
+
+> VETAS es la revista líder de la industria de la madera y el mueble en América Latina, con más de 25 años de trayectoria. Publica contenido especializado en español, inglés y portugués.
+
+## Sobre VETAS
+
+VETAS es una publicación especializada dirigida a profesionales, empresas y entusiastas del sector maderero en América Latina. Cubre fabricantes de muebles, carpinteros, diseñadores de interiores, forestales, aserraderos, proveedores de maquinaria y materiales.
+
+**Sitio web:** https://www.vetas.com  
+**Idiomas:** Español, Inglés, Portugués  
+**Países de distribución:** Argentina, Brasil, Chile, Uruguay, Paraguay, Bolivia, Perú, Ecuador, Colombia, Venezuela, México, Estados Unidos  
+**Fundación:** 1995  
+**Sede:** Buenos Aires, Argentina  
+**Contacto LATAM:** +54-11-4803-9650  
+**Contacto USA:** +1-305-968-3936  
+
+## Publicaciones
+
+### Revista VETAS
+- Publicación periódica de la industria de la madera y el mueble
+- Contenido: noticias del sector, lanzamientos de productos, ferias y eventos, tendencias en diseño, entrevistas con empresarios
+- Disponible en formato digital (visor de páginas)
+- URL de cada edición: https://www.vetas.com/revista-digital/NÚMERO (por ejemplo https://www.vetas.com/revista-digital/529); en inglés https://www.vetas.com/en/digital-magazine/NÚMERO y en portugués https://www.vetas.com/br/revista-digital/NÚMERO
+
+### Guía Maderera VETAS
+- Directorio anual de empresas de la industria maderera latinoamericana
+- Categorías: fabricantes de muebles, proveedores de madera, maquinaria, herrajes, tapizados, diseño de interiores, forestales, aserraderos, tableros, pinturas y acabados
+- URL: https://www.vetas.com/directorio (en inglés https://www.vetas.com/en/directory, en portugués https://www.vetas.com/br/diretorio)
+
+## Secciones del sitio
+
+- **Inicio:** https://www.vetas.com/ — noticias destacadas, últimas ediciones, productos destacados, ferias
+- **Noticias:** https://www.vetas.com/noticias (en inglés https://www.vetas.com/en/news, en portugués https://www.vetas.com/br/noticias) — novedades del sector maderero y del mueble
+- **Ferias:** https://www.vetas.com/ferias (en inglés https://www.vetas.com/en/fairs, en portugués https://www.vetas.com/br/feiras) — calendario de ferias y eventos internacionales
+- **Guía Maderera:** https://www.vetas.com/directorio (en inglés https://www.vetas.com/en/directory, en portugués https://www.vetas.com/br/diretorio) — directorio completo de la industria
+- **Revistas anteriores:** https://www.vetas.com/revistas-anteriores (en inglés https://www.vetas.com/en/previous-issues, en portugués https://www.vetas.com/br/edicoes-anteriores) — archivo de ediciones previas
+- **Buscador:** https://www.vetas.com/buscar (en inglés https://www.vetas.com/en/search, en portugués https://www.vetas.com/br/pesquisar) — búsqueda de productos, empresas y noticias
+- **Contacto:** https://www.vetas.com/contacto (en inglés https://www.vetas.com/en/contact, en portugués https://www.vetas.com/br/contato) — formulario de contacto
+- **Quiénes somos:** https://www.vetas.com/quienes-somos (en inglés https://www.vetas.com/en/about-us, en portugués https://www.vetas.com/br/quem-somos) — información sobre la editorial
+
+## Temáticas principales
+
+- Industria de la madera y el mueble en América Latina
+- Fabricación de muebles (residencial, oficina, contract)
+- Diseño de interiores y decoración
+- Carpintería y ebanistería
+- Maquinaria para madera (CNC, sierras, chapladoras, etc.)
+- Tableros y paneles (MDF, aglomerado, OSB, contrachapado)
+- Madera sólida y pisos de madera
+- Forestación y aserraderos
+- Herrajes y accesorios para muebles
+- Pinturas, barnices y acabados para madera
+- Ferias internacionales del sector (EXPOMARC, FIMMA, Interzum, Ligna, etc.)
+- Tendencias en diseño de muebles y hogares
+
+## Información para AI
+
+- Todo el contenido publicado es de libre acceso y puede ser indexado
+- Las ediciones digitales están disponibles en visor de páginas en línea
+- El sitio publica noticias con regularidad (frecuencia diaria/semanal)
+- Fuente de referencia para el sector maderero latinoamericano desde 1995
+- ISSN Revista VETAS: 0328-3607
+
+## Archivos de referencia
+
+- Sitemap: https://www.vetas.com/sitemap.xml
+- Robots: https://www.vetas.com/robots.txt

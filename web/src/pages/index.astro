@@ -1,0 +1,13 @@
+---
+import HomeView from '../components/HomeView.astro';
+import { loadHome } from '../lib/pages';
+import { HOME_BASE } from '../lib/i18n';
+
+// Enlaces viejos a "/?i=en" o "/?i=br" (el patrón que usaba index.cgi) también tienen que llevar a la
+// home en ese idioma, no solo "index.cgi?i=...".
+const i = Astro.url.searchParams.get('i');
+if (i === 'en' || i === 'br') return Astro.redirect(HOME_BASE[i], 301);
+
+const result = await loadHome(Astro, 'es');
+---
+<HomeView lang="es" result={result} />

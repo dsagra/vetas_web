@@ -1,0 +1,58 @@
+---
+// Header liviano de marca para /anunciantes/*: no es la navegación pública completa (Header.astro),
+// es una herramienta interna para clientes — pero necesita verse VETAS igual.
+interface Props {
+  // Sección actual: cuando se pasa, se muestra la navegación interna (no se muestra en el login).
+  activo?: 'panel' | 'perfil' | 'productos' | 'noticias' | 'rubros' | 'videos';
+}
+const { activo } = Astro.props;
+---
+<header class="anun-topbar">
+  <a class="anun-topbar-brand" href="https://www.vetas.com">
+    <img src="https://www.vetas.com/images/vetaslogo.png" alt="VETAS" width="140" height="43" />
+  </a>
+  <span class="anun-topbar-label">Panel de anunciantes</span>
+  {activo && (
+    <nav class="anun-topbar-nav" aria-label="Panel de anunciantes">
+      <a href="/anunciantes/panel" aria-current={activo === 'panel' ? 'page' : undefined}>Estadísticas</a>
+      <a href="/anunciantes/perfil" aria-current={activo === 'perfil' ? 'page' : undefined}>Mis datos</a>
+      <a href="/anunciantes/productos" aria-current={activo === 'productos' ? 'page' : undefined}>Mis productos</a>
+      <a href="/anunciantes/noticias" aria-current={activo === 'noticias' ? 'page' : undefined}>Mis noticias</a>
+      <a href="/anunciantes/rubros" aria-current={activo === 'rubros' ? 'page' : undefined}>Mis rubros</a>
+      <a href="/anunciantes/videos" aria-current={activo === 'videos' ? 'page' : undefined}>Mis videos</a>
+    </nav>
+  )}
+</header>
+{activo && (
+  <div id="anun-inactivo-banner" class="anun-inactivo-banner" hidden role="status">
+    ⚠ Tu Página Web Dinámica no está activa en la última guía ni revista de VETAS. Escribinos a
+    <a href="mailto:info@vetas.com">info@vetas.com</a> para renovarla.
+  </div>
+)}
+
+<div id="anun-admin-banner" class="anun-inactivo-banner anun-admin-banner" hidden role="status">
+  Estás viendo este panel como administrador.
+  <a href="/vetas-admin/panel">← Volver a la administración</a>
+</div>
+
+{activo && (
+  <script>
+    // Se fija en /me si la ficha está activa en la última guía/revista (ver activoEnUltimaEdicion en el
+    // backend) y muestra el aviso si no. Cada página del panel ya hace su propio fetch de /me para la
+    // sesión; este es independiente y no redirige a /ingresar si falla — eso ya lo hace el script de la
+    // página — así que un error acá simplemente no muestra el aviso, nunca rompe la página.
+    fetch('/api/anunciantes/me')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.data?.impersonando) {
+          const aviso = document.getElementById('anun-admin-banner');
+          if (aviso) aviso.hidden = false;
+        }
+        if (json?.data?.activo === false) {
+          const banner = document.getElementById('anun-inactivo-banner');
+          if (banner) banner.hidden = false;
+        }
+      })
+      .catch(() => {});
+  </script>
+)}

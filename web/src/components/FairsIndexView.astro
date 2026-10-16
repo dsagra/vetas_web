@@ -1,0 +1,131 @@
+---
+import Base from '../layouts/Base.astro';
+import Pagination from './Pagination.astro';
+import type { FairsResult } from '../lib/pages';
+import type { Feria } from '../lib/api';
+import { STRINGS, FAIRS_BASE, formatRange, monthYear, yearOf, dayAndMonth, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  result: FairsResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+
+const q = result.q;
+const ok = result.status === 'ok';
+const items: Feria[] = ok ? result.items : [];
+const page = ok ? result.pagination.page : 1;
+const total = ok ? result.pagination.total : 0;
+
+const alternates = { es: FAIRS_BASE.es, en: FAIRS_BASE.en, br: FAIRS_BASE.br };
+const canonicalPath = page > 1 && !q ? `${FAIRS_BASE[lang]}?page=${page}` : FAIRS_BASE[lang];
+const params = q ? `q=${encodeURIComponent(q)}` : '';
+
+// Agrupadas por mes de inicio (ya vienen ordenadas por fecha). Las que solo tienen el año
+// van en su propio grupo "2027", para no mezclarlas con enero.
+const groups: { key: string; label: string; items: Feria[] }[] = [];
+for (const f of items) {
+  const soloAnio = f.precision === 'anio';
+  const key = soloAnio ? `y-${f.inicio.slice(0, 4)}` : f.inicio.slice(0, 7);
+  let g = groups[groups.length - 1];
+  if (!g || g.key !== key) {
+    g = { key, label: soloAnio ? yearOf(f.inicio, lang) : monthYear(f.inicio, lang), items: [] };
+    groups.push(g);
+  }
+  g.items.push(f);
+}
+
+// schema.org acepta fechas parciales ("2027", "2027-04")
+const isoParcial = (f: Feria) => (f.precision === 'anio' ? f.inicio.slice(0, 4) : f.precision === 'mes' ? f.inicio.slice(0, 7) : f.inicio);
+
+const jsonLd = items.length > 0 && {
+  '@context': 'https://schema.org',
+  '@graph': items.map((f) => ({
+    '@type': 'Event',
+    name: f.nombre,
+    startDate: isoParcial(f),
+    endDate: f.fin,
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: { '@type': 'Place', name: f.pais, address: f.pais },
+    ...(f.sitio ? { url: f.sitio } : {}),
+  })),
+};
+---
+<Base
+  lang={lang}
+  title={page > 1 && !q ? `${t.fairsTitle} (${t.page.toLowerCase()} ${page})` : t.fairsTitle}
+  description={t.fairsDescription}
+  canonicalPath={canonicalPath}
+  alternates={alternates}
+  noindex={!ok || q !== ''}
+  section="fairs"
+>
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+
+  <div class="wrap listing">
+    <h1 class="sr-only">{t.fairsTitle}</h1>
+
+    <div class="fairs-tools">
+      <form class="fairs-search" method="get" action={FAIRS_BASE[lang]} role="search">
+        <input type="search" name="q" value={q} placeholder={t.fairsSearch} aria-label={t.fairsSearch} maxlength="60" autocomplete="off" />
+        <button type="submit">{t.fairsSearchButton}</button>
+        {q && <a class="fairs-clear" href={FAIRS_BASE[lang]}>{t.fairsClear}</a>}
+      </form>
+      {ok && total > 0 && <p class="fairs-count">{t.fairsCount(total)}</p>}
+    </div>
+
+    {!ok && (
+      <div class="state">
+        <h2>{t.errorTitle}</h2>
+        <p>{t.errorText}</p>
+      </div>
+    )}
+
+    {ok && items.length === 0 && (
+      <div class="state">
+        <h2>{t.fairsEmpty}</h2>
+        <p>{t.fairsEmptyHint}</p>
+        {q && <a class="btn" href={FAIRS_BASE[lang]}>{t.fairsAll}</a>}
+      </div>
+    )}
+
+    {groups.map((g) => (
+      <section class="fairs-month" aria-label={g.label}>
+        <h2 class="month-heading">{g.label}</h2>
+        <ul class="fairs">
+          {g.items.map((f) => {
+            const d = dayAndMonth(f.inicio, lang);
+            const p = f.precision ?? 'dia';
+            // Bloque de fecha: día + mes, mes + año, o solo el año
+            const bloque = p === 'dia' ? d : p === 'mes' ? { day: d.month, month: yearOf(f.inicio, lang) } : { day: yearOf(f.inicio, lang), month: '' };
+            return (
+              <li class:list={['fair', { 'is-approx': p !== 'dia' }]}>
+                <time class="fair-date" datetime={isoParcial(f)}>
+                  <span class="fair-day">{bloque.day}</span>
+                  {bloque.month && <span class="fair-mon">{bloque.month}</span>}
+                </time>
+                <div class="fair-body">
+                  <h3 class="fair-name">{f.nombre}</h3>
+                  <p class="fair-meta">
+                    <span class="fair-country">{f.pais}</span>
+                    <span class="fair-range">{formatRange(f.inicio, f.fin, lang, p)}</span>
+                  </p>
+                </div>
+                {f.sitio && (
+                  <a class="fair-link" href={f.sitio} target="_blank" rel="noopener noreferrer" aria-label={`${t.fairsWebsite}: ${f.nombre}`}>
+                    {t.fairsWebsite}
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+
+    {ok && (
+      <Pagination lang={lang} basePath={FAIRS_BASE[lang]} page={page} totalPages={result.pagination.totalPages} params={params} />
+    )}
+  </div>
+</Base>

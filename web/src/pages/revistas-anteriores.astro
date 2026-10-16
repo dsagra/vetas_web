@@ -1,0 +1,8 @@
+---
+import RevistasAnterioresView from '../components/RevistasAnterioresView.astro';
+import { loadEdicionesAnteriores } from '../lib/pages';
+
+const result = await loadEdicionesAnteriores(Astro, 'es');
+if (result instanceof Response) return result;
+---
+<RevistasAnterioresView lang="es" result={result} />

@@ -1,0 +1,43 @@
+---
+import { STRINGS, MAGAZINE_BASE, REVISTAS_ANTERIORES_BASE, type Lang } from '../lib/i18n';
+import type { RevistaDestacada } from '../lib/api';
+
+interface Props {
+  lang: Lang;
+  revista: RevistaDestacada;
+  variante: 'revista' | 'guia';
+}
+const { lang, revista, variante } = Astro.props;
+const t = STRINGS[lang].home;
+const href = `${MAGAZINE_BASE[lang]}/${revista.id}`;
+const badge = variante === 'revista' ? t.badgeRevista : t.badgeGuia;
+const cta = variante === 'revista' ? t.ctaRevista : t.ctaGuia;
+---
+<article class:list={['featured-card', `featured-card--${variante}`]}>
+  <a class="featured-card-media skeleton" href={href} tabindex="-1" aria-hidden="true">
+    <img
+      src={revista.portada}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onload="this.closest('.featured-card-media').classList.remove('skeleton')"
+      onerror="this.closest('.featured-card-media').classList.remove('skeleton');this.remove()"
+    />
+  </a>
+  <div class="featured-card-body">
+    <span class="featured-card-badge">{badge}</span>
+    <h3 class="featured-card-title"><a href={href}>{badge} N°{revista.id}</a></h3>
+    {revista.mes && <p class="featured-card-subtitle">{revista.mes}</p>}
+    {revista.bullets.length > 0 && (
+      <ul class="featured-card-list">
+        {revista.bullets.slice(0, 6).map((b) => (
+          <li><a href={`${href}?p=${b.pagina}`}>{b.titulo}</a></li>
+        ))}
+      </ul>
+    )}
+    <a href={href} class="featured-card-cta">{cta}</a>
+    {variante === 'revista' && (
+      <a href={REVISTAS_ANTERIORES_BASE[lang]} class="featured-card-cta featured-card-cta--secondary">{t.verEdicionesAnteriores}</a>
+    )}
+  </div>
+</article>

@@ -1,38 +1,12 @@
 import { Request, Response } from 'express';
+import { obtenerHome } from '../services/home.service';
+import { Lang } from '../types/home.types';
+import { successResponse } from '../utils/response.utils';
 
-/**
- * Endpoint principal de Home
- */
-export const getHome = async (req: Request, res: Response) => {
-  res.status(200).json({
-    success: true,
-    message: '¡Bienvenido a VETAS API!',
-    data: {
-      name: 'VETAS Backend',
-      version: '1.0.0',
-      description: 'API para el sistema VETAS',
-      endpoints: {
-        health: '/api/health',
-        home: '/api/home',
-      },
-    },
-    timestamp: new Date().toISOString(),
-  });
-};
+const parseLang = (v: unknown): Lang => (v === 'en' || v === 'br' ? v : 'es');
 
-/**
- * Información del sistema
- */
-export const getInfo = async (req: Request, res: Response) => {
-  res.status(200).json({
-    success: true,
-    data: {
-      server: 'VETAS Backend API',
-      version: '1.0.0',
-      status: 'online',
-      uptime: process.uptime(),
-      environment: process.env.NODE_ENV || 'development',
-    },
-    timestamp: new Date().toISOString(),
-  });
+/** GET /api/home?lang=es|en|br — todo lo que necesita la página de inicio, salvo los banners */
+export const home = async (req: Request, res: Response) => {
+  const data = await obtenerHome(parseLang(req.query.lang));
+  res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=300').json(successResponse(data));
 };

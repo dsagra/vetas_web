@@ -1,0 +1,284 @@
+.anun-topbar {
+  display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+  background: linear-gradient(135deg, #72bf44 0%, #5fa835 100%);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+}
+.anun-topbar-brand { display: flex; }
+.anun-topbar-brand img { display: block; height: 36px; width: auto; }
+.anun-topbar-label {
+  color: #fff; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.01em;
+  padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, 0.4);
+}
+@media (max-width: 480px) { .anun-topbar-label { display: none; } }
+
+.anun-topbar-nav { display: flex; gap: 20px; margin-left: auto; }
+.anun-topbar-nav a {
+  color: #fff; font-weight: 600; font-size: 0.9rem; text-decoration: none; opacity: 0.85;
+  padding-bottom: 2px; border-bottom: 2px solid transparent;
+}
+.anun-topbar-nav a:hover { opacity: 1; }
+.anun-topbar-nav a[aria-current="page"] { opacity: 1; border-bottom-color: #fff; }
+@media (max-width: 560px) { .anun-topbar-nav { gap: 12px; } .anun-topbar-nav a { font-size: 0.82rem; } }
+
+/* Aviso de "ficha no activa": tiene que notarse fuerte, así que va en rojo sólido justo debajo del topbar
+   verde, no como un detalle más. .anun-inactivo-banner[hidden] gana por especificidad de selector, sin
+   depender del orden en la hoja (mismo motivo que el resto de los [hidden] de este archivo). */
+.anun-inactivo-banner {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center;
+  background: #b3261e; color: #fff; font-weight: 600; font-size: 0.92rem;
+  padding: 12px 20px; text-align: center;
+}
+.anun-inactivo-banner a { color: #fff; text-decoration: underline; font-weight: 700; }
+.anun-inactivo-banner[hidden] { display: none; }
+.anun-admin-banner { background: #2b3a2f; }
+
+.anunciantes-wrap { max-width: 640px; margin: 56px auto; padding-left: 15px; padding-right: 15px; }
+.anun-panel-wrap { max-width: 900px; }
+
+.anun-card {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  border-top: 4px solid var(--brand); padding: 40px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.anun-title { font-family: var(--serif); font-size: 1.8rem; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
+.anun-subtitle { color: var(--ink-soft); margin: 0 0 28px; }
+
+.anun-form { display: flex; flex-direction: column; gap: 6px; }
+.anun-form label { font-weight: 600; font-size: 0.9rem; color: var(--ink); margin-top: 14px; }
+.anun-form input {
+  padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  font-size: 1rem; font-family: inherit;
+}
+.anun-form input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.anun-form button {
+  margin-top: 24px; padding: 12px 18px; background: var(--forest); color: #fff; border: none;
+  border-radius: var(--radius); font-weight: 700; font-size: 1rem; cursor: pointer;
+}
+.anun-form button:disabled { opacity: 0.6; cursor: default; }
+.anun-form button:not(:disabled):hover { background: var(--deep); }
+
+.anun-error { color: #b3261e; font-size: 0.9rem; margin: 4px 0 0; }
+.anun-error-pagina { text-align: center; color: var(--ink-soft); padding: 60px 0; }
+.anun-help { margin: 24px 0 0; font-size: 0.88rem; color: var(--ink-soft); text-align: center; }
+.anun-help a { color: var(--deep); }
+
+.anun-cargando { text-align: center; color: var(--ink-soft); padding: 80px 0; }
+
+.anun-panel-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
+  margin-bottom: 24px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 2px solid var(--forest);
+}
+
+/* Selector de rango de fechas */
+.anun-rango { display: flex; gap: 8px; margin-bottom: 32px; }
+.anun-rango button {
+  padding: 7px 14px; background: #fff; color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius); font-weight: 600; font-size: 0.88rem; cursor: pointer;
+}
+.anun-rango button:hover { border-color: var(--brand); }
+.anun-rango button[aria-pressed="true"] { background: var(--forest); color: #fff; border-color: var(--forest); }
+.anun-btn-secundario {
+  padding: 9px 16px; background: transparent; color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius); font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.anun-btn-secundario:hover { background: #f4f4f0; border-color: var(--ink); }
+
+.anun-metricas { display: grid; gap: 16px; grid-template-columns: repeat(2, 1fr); margin-bottom: 40px; }
+@media (min-width: 640px) { .anun-metricas { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
+.anun-metrica {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius); border-top: 3px solid var(--brand);
+  padding: 18px; display: flex; flex-direction: column; gap: 4px;
+}
+.anun-metrica-valor { font-family: var(--serif); font-size: 1.7rem; font-weight: 600; color: var(--forest); }
+.anun-metrica-label { font-size: 0.82rem; color: var(--ink-soft); }
+
+.anun-seccion h2 { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; margin: 0 0 16px; color: var(--forest); }
+.anun-seccion p.anun-perfil-intro { margin: -8px 0 14px; color: var(--ink-soft); font-size: 0.88rem; }
+.anun-vacio { color: var(--ink-soft); }
+
+/* "Historial total": destacado aparte, no compite en tamaño con las tarjetas de "últimos N días" — es el
+   número más grande que tiene el anunciante para mostrar (nunca baja, solo suma). */
+.anun-historial-destacado {
+  background: linear-gradient(135deg, var(--forest) 0%, var(--brand) 140%);
+  border-radius: var(--radius); padding: 26px 24px 22px; margin-bottom: 32px; color: #fff;
+}
+.anun-historial-destacado h2 { color: #fff; }
+.anun-historial-destacado p.anun-perfil-intro { color: rgba(255, 255, 255, 0.85); }
+.anun-historial-hero { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 6px 0 22px; }
+.anun-historial-hero-valor { font-family: var(--serif); font-size: 3.2rem; font-weight: 700; line-height: 1; }
+.anun-historial-hero-label { font-size: 1.05rem; opacity: 0.92; }
+.anun-historial-secundarias { margin-bottom: 0; }
+.anun-historial-secundarias .anun-metrica {
+  background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.25); border-top-color: rgba(255, 255, 255, 0.7);
+}
+.anun-historial-secundarias .anun-metrica-valor { color: #fff; }
+.anun-historial-secundarias .anun-metrica-label { color: rgba(255, 255, 255, 0.85); }
+
+.anun-tabla { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.anun-tabla th, .anun-tabla td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.anun-tabla th { background: var(--forest); color: #fff; font-size: 0.85rem; font-weight: 600; }
+.anun-tabla tr:last-child td { border-bottom: none; }
+.anun-tabla tr:hover td { background: #f7faf5; }
+
+/* Gráfico de tendencia diaria (SVG a mano, sin librería) */
+.anun-grafico {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px;
+}
+.anun-grafico svg { display: block; width: 100%; height: auto; }
+.anun-grafico-leyenda { display: flex; gap: 20px; margin-top: 12px; font-size: 0.85rem; color: var(--ink-soft); }
+.anun-grafico-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.anun-grafico-leyenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* Barras horizontales: ¿cómo te encontraron? */
+.anun-barras { display: flex; flex-direction: column; gap: 10px; }
+.anun-barra-fila { display: grid; grid-template-columns: 140px 1fr 70px; align-items: center; gap: 12px; }
+.anun-barra-nombre { font-size: 0.9rem; color: var(--ink); }
+.anun-barra-pista { background: #eef1ea; border-radius: 4px; height: 10px; overflow: hidden; }
+.anun-barra-relleno { background: var(--brand); height: 100%; border-radius: 4px; }
+.anun-barra-valor { font-size: 0.85rem; color: var(--ink-soft); text-align: right; }
+@media (max-width: 520px) { .anun-barra-fila { grid-template-columns: 90px 1fr 50px; } }
+
+/* "Mis datos": edición del perfil de la empresa */
+.anun-perfil-grupo {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 24px; margin-bottom: 24px;
+}
+.anun-perfil-grupo h2 { font-family: var(--serif); font-size: 1.15rem; font-weight: 600; margin: 0 0 4px; color: var(--forest); }
+.anun-perfil-grupo p.anun-perfil-intro { margin: 0 0 18px; color: var(--ink-soft); font-size: 0.88rem; }
+.anun-perfil-campos { display: grid; gap: 16px; grid-template-columns: 1fr; }
+/* minmax(0, 1fr) y no 1fr solo: un <select> con opciones largas (rubros "dados de baja", por ejemplo)
+   si no, empuja la columna más ancha que su lugar y rompe el panel hacia la derecha. */
+@media (min-width: 640px) { .anun-perfil-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.anun-perfil-campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.anun-perfil-campo.full { grid-column: 1 / -1; }
+.anun-perfil-campo label { font-weight: 600; font-size: 0.88rem; color: var(--ink); }
+.anun-perfil-campo input, .anun-perfil-campo textarea, .anun-perfil-campo select {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  font-size: 0.95rem; font-family: inherit; color: var(--ink); background: #fff;
+}
+.anun-perfil-campo input:focus, .anun-perfil-campo textarea:focus, .anun-perfil-campo select:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.anun-perfil-campo textarea { resize: vertical; min-height: 90px; }
+.anun-perfil-campo input[type="file"] { padding: 8px 0; border: none; }
+.anun-perfil-campo .anun-archivo-actual { font-size: 0.82rem; color: var(--ink-soft); }
+.anun-perfil-campo .anun-archivo-actual a { color: var(--deep); }
+
+/* Nota destacada dentro de un formulario (ej.: avisar que un campo cambia cómo se comporta otro antes de
+   completarlo, como el checkbox de "foto de portada" antes de elegir la foto). */
+.anun-nota { background: #f4f8ef; border-left: 3px solid var(--brand); border-radius: 0 var(--radius) var(--radius) 0; padding: 14px 16px; }
+.anun-nota label { font-size: 0.95rem !important; }
+.anun-nota .anun-archivo-actual { color: var(--ink) !important; }
+
+/* Fila de checkbox + texto (quitar catálogo, destacar producto) */
+.anun-checkbox-linea { display: flex; flex-direction: row; align-items: center; gap: 8px; margin-top: 4px; }
+.anun-checkbox-linea input[type="checkbox"] { width: auto; }
+/* [hidden] a secas pierde contra el display:flex de arriba (misma especificidad, definido antes en el
+   CSS): con la clase en el selector gana siempre, sin depender del orden de las reglas. */
+.anun-checkbox-linea[hidden] { display: none; }
+
+/* "Mis rubros": árbol de categorías de la Guía con checkboxes */
+.anun-rubros-filtro {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; margin-bottom: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.95rem; font-family: inherit;
+}
+.anun-rubros-filtro:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.anun-rubros-lista { border: 1px solid var(--line); border-radius: var(--radius); max-height: 520px; overflow-y: auto; }
+.anun-rubro-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer;
+  border-bottom: 1px solid var(--line); font-size: 0.9rem;
+}
+.anun-rubro-item:last-child { border-bottom: none; }
+.anun-rubro-item:hover { background: #f7f8f4; }
+.anun-rubro-item input[type="checkbox"] { width: auto; flex-shrink: 0; }
+/* Mismo motivo que .anun-checkbox-linea[hidden] más arriba: sin esto, [hidden] pierde contra el
+   display:flex de la clase (misma especificidad, el hidden por atributo del navegador va primero). */
+.anun-rubro-item[hidden] { display: none; }
+.anun-rubro-nivel-1 { font-weight: 700; color: var(--forest); background: #f4f6f0; }
+.anun-rubro-nivel-2 { padding-left: 30px; font-weight: 600; }
+.anun-rubro-nivel-3 { padding-left: 46px; color: var(--ink-soft); }
+/* Familia/subcategoría: solo encabezados para ubicarse en el árbol, no se tildan (ver renderLista). */
+.anun-rubro-encabezado { cursor: default; }
+.anun-rubro-encabezado:hover { background: inherit; }
+.anun-rubro-nivel-1.anun-rubro-encabezado:hover { background: #f4f6f0; }
+
+.anun-perfil-acciones { display: flex; align-items: center; gap: 16px; margin-top: 8px; flex-wrap: wrap; }
+.anun-perfil-guardar {
+  padding: 12px 22px; background: var(--forest); color: #fff; border: none;
+  border-radius: var(--radius); font-weight: 700; font-size: 0.95rem; cursor: pointer;
+}
+.anun-perfil-guardar:disabled { opacity: 0.6; cursor: default; }
+.anun-perfil-guardar:not(:disabled):hover { background: var(--deep); }
+.anun-perfil-msg { font-size: 0.88rem; }
+.anun-perfil-msg.ok { color: var(--forest); }
+.anun-perfil-msg.error { color: #b3261e; }
+
+/* "Mis datos": logo de la empresa */
+.anun-logo-actual {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px; display: inline-block; margin-bottom: 16px;
+}
+.anun-logo-actual img { display: block; width: 174px; height: 50px; object-fit: cover; }
+
+/* "Mis productos" */
+.anun-productos-subtitulo { font-family: var(--serif); font-size: 1.1rem; font-weight: 600; margin: 0 0 6px; color: var(--forest); }
+.anun-productos-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+.anun-productos-contador { font-size: 0.85rem; color: var(--ink-soft); }
+.anun-btn-agregar {
+  padding: 10px 18px; background: var(--forest); color: #fff; border: none;
+  border-radius: var(--radius); font-weight: 700; font-size: 0.9rem; cursor: pointer;
+}
+.anun-btn-agregar:hover { background: var(--deep); }
+
+.anun-productos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; margin-bottom: 32px; }
+.anun-producto-card { position: relative; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.anun-producto-img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #eef1ea; display: block; }
+.anun-producto-destacado {
+  position: absolute; top: 10px; left: 10px; font-size: 0.72rem; font-weight: 700;
+  background: var(--brand); color: #fff; padding: 3px 9px; border-radius: 10px;
+}
+/* "Mis videos": mismo estilo de insignia que anun-producto-destacado, distinto concepto (video de
+   portada de la ficha, no producto destacado) — se reutiliza la posición sobre .anun-producto-card. */
+.anun-video-portada {
+  position: absolute; top: 10px; left: 10px; font-size: 0.72rem; font-weight: 700;
+  background: var(--forest); color: #fff; padding: 3px 9px; border-radius: 10px;
+}
+.anun-producto-cuerpo { padding: 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.anun-producto-rubro { font-size: 0.78rem; font-weight: 700; color: var(--forest); }
+.anun-producto-desc { font-size: 0.85rem; color: var(--ink); line-height: 1.4; flex: 1; }
+.anun-producto-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.anun-producto-badge { font-size: 0.72rem; background: #eef1ea; color: var(--ink-soft); padding: 2px 8px; border-radius: 10px; }
+.anun-producto-acciones { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.anun-producto-acciones button {
+  flex: 1; padding: 6px 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  font-size: 0.82rem; cursor: pointer; color: var(--ink);
+}
+.anun-producto-acciones button:hover { border-color: var(--brand); }
+.anun-producto-acciones button.eliminar:hover { border-color: #b3261e; color: #b3261e; }
+
+.anun-vacio-productos { text-align: center; padding: 48px 20px; color: var(--ink-soft); background: #fff; border: 1px dashed var(--line); border-radius: var(--radius); margin-bottom: 32px; }
+
+.anun-imagen-preview { width: 140px; height: 140px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); margin-top: 8px; display: block; }
+.anun-imagen-preview[hidden] { display: none; }
+/* "Mis noticias": la portada es apaisada (3:2), no cuadrada como la de un producto */
+.anun-imagen-preview-ancha { width: 100%; max-width: 360px; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+
+/* "Mis noticias": subtítulos de idioma dentro de un mismo grupo */
+.anun-perfil-grupo h3 { font-family: var(--serif); font-size: 1rem; font-weight: 600; margin: 28px 0 4px; color: var(--ink); }
+.anun-perfil-grupo h3:first-of-type { margin-top: 24px; }
+
+/* Modal de recorte cuadrado (Cropper.js) */
+.anun-crop-modal {
+  position: fixed; inset: 0; background: rgba(20, 40, 27, 0.75); z-index: 1000;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+/* Sin esto, [hidden] (mismo peso que .anun-crop-modal, pero declarado antes por el navegador) pierde
+   contra el display:flex de arriba y el modal queda visible siempre, incluso sin abrirlo. */
+.anun-crop-modal[hidden] { display: none; }
+.anun-crop-modal-inner {
+  background: #fff; border-radius: var(--radius); padding: 24px; max-width: 560px; width: 100%;
+  max-height: 90vh; display: flex; flex-direction: column; gap: 14px;
+}
+.anun-crop-modal-inner h2 { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; margin: 0; color: var(--forest); }
+.anun-crop-ayuda { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
+.anun-crop-contenedor { height: min(50vh, 420px); background: #eef1ea; overflow: hidden; }
+.anun-crop-contenedor img { display: block; max-width: 100%; }
+@media (max-width: 480px) { .anun-crop-modal-inner { padding: 16px; } .anun-crop-contenedor { height: 40vh; } }

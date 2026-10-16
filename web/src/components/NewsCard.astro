@@ -1,0 +1,32 @@
+---
+import type { NoticiaResumen } from '../lib/api';
+import { formatDate, type Lang } from '../lib/i18n';
+import { noticiaUrl } from '../lib/urls';
+
+interface Props {
+  noticia: NoticiaResumen;
+  lang: Lang;
+  priority?: boolean;
+  /** Se agrega tal cual a la URL (ej. "?s=1" para marcar que se llegó desde el buscador) */
+  hrefSuffix?: string;
+}
+const { noticia, lang, priority = false, hrefSuffix = '' } = Astro.props;
+const url = noticiaUrl(lang, noticia.id, noticia.titulo) + hrefSuffix;
+---
+<article class="card">
+  <a class="card-media skeleton" href={url} tabindex="-1" aria-hidden="true">
+    <img
+      src={noticia.imagen}
+      alt=""
+      width="640"
+      height="427"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      onload="this.closest('.card-media').classList.remove('skeleton')"
+      onerror="this.closest('.card-media').classList.replace('skeleton','is-empty');this.remove()"
+    />
+  </a>
+  <time class="card-date" datetime={noticia.fecha ?? undefined}>{formatDate(noticia.fecha, lang)}</time>
+  <h3 class="card-title"><a href={url}>{noticia.titulo}</a></h3>
+  <p class="card-text">{noticia.copete}</p>
+</article>

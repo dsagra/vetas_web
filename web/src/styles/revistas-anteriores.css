@@ -1,0 +1,43 @@
+.ediciones-hero { padding: 40px 0 8px; }
+.ediciones-title { font-family: var(--serif); font-weight: 600; font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.15; margin: 0 0 10px; }
+.ediciones-subtitle { margin: 0 0 28px; color: var(--ink-soft); max-width: 60ch; }
+
+.ediciones-filtros {
+  display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end; background: var(--paper); border-radius: 12px; padding: 20px; margin-bottom: 32px;
+}
+.ediciones-filtros label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--ink-soft); margin-bottom: 6px; }
+.ediciones-filtros input {
+  width: 100%; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
+  font-size: 0.95rem; background: var(--surface); font-family: inherit;
+}
+.ediciones-filtros input:focus-visible { outline: 3px solid var(--deep); outline-offset: 1px; }
+.ediciones-filtros button {
+  border: 0; background: var(--forest); color: #fff; font-weight: 700; padding: 11px 16px;
+  border-radius: var(--radius); cursor: pointer;
+}
+.ediciones-filtros button:hover { background: var(--brand); color: var(--forest); }
+.ediciones-limpiar { grid-column: 1 / -1; justify-self: start; color: var(--ink-soft); font-size: 0.88rem; text-decoration: underline; }
+.ediciones-limpiar:hover { color: var(--deep); }
+
+.ediciones-grid { display: grid; gap: 22px; grid-template-columns: 1fr; margin: 0 0 40px; padding: 0; list-style: none; }
+@media (min-width: 760px) { .ediciones-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.edicion-card {
+  display: flex; gap: 18px; background: var(--surface); border-radius: 14px; padding: 18px;
+  box-shadow: 0 3px 14px rgba(20, 40, 27, 0.07);
+}
+.edicion-cover { flex: 0 0 90px; align-self: flex-start; width: 90px; aspect-ratio: 2362 / 3248; border-radius: 6px; overflow: hidden; background: var(--paper); box-shadow: 0 3px 10px rgba(20, 40, 27, 0.18); }
+.edicion-cover img { width: 100%; height: 100%; object-fit: contain; }
+.edicion-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.edicion-title { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; margin: 0 0 4px; }
+.edicion-title a { color: var(--ink); text-decoration: none; }
+.edicion-title a:hover { color: var(--brand); }
+.edicion-fecha { color: var(--ink-soft); font-size: 0.85rem; margin: 0 0 10px; }
+.edicion-notas { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.edicion-nota { color: var(--ink-soft); font-size: 0.86rem; text-decoration: none; }
+.edicion-nota:hover { color: var(--brand); text-decoration: underline; }
+.edicion-cta {
+  align-self: flex-start; margin-top: auto; color: var(--deep); font-weight: 700; font-size: 0.86rem; text-decoration: none;
+}
+.edicion-cta:hover { color: var(--brand); }

@@ -1,0 +1,6 @@
+# Copiar al servidor como ~/.vetas_backup.cnf, completar la clave y dejarlo en chmod 600.
+# Usuario y clave de la base: son los mismos de ConectarDB.pm (connectWeb).
+[client]
+user=vetas_user
+password=ghewrp54
+host=localhost

@@ -1,0 +1,156 @@
+---
+import Base from '../layouts/Base.astro';
+import Pagination from './Pagination.astro';
+import NewsCard from './NewsCard.astro';
+import GuiaEmpresaCard from './GuiaEmpresaCard.astro';
+import '../styles/guia.css';
+import type { BusquedaGlobalResult } from '../lib/pages';
+import { STRINGS, SEARCH_BASE, GUIA_BASE, MAGAZINE_BASE, NEWS_BASE, LEGACY, type Lang } from '../lib/i18n';
+import { guiaCategoriaUrl } from '../lib/urls';
+
+interface Props {
+  lang: Lang;
+  result: BusquedaGlobalResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const s = t.search;
+const q = result.status === 'ok' ? result.data.q : result.q;
+const data = result.status === 'ok' ? result.data : null;
+
+const total = data ? data.empresas.pagination.total + data.noticias.pagination.total + data.revistas.pagination.total + data.categorias.length : 0;
+
+// Para no perder la página de una sección al paginar otra
+const paramsPara = (excluir: 'page' | 'pn' | 'pr') => {
+  const partes = [`q=${encodeURIComponent(q)}`];
+  if (data) {
+    if (excluir !== 'page' && data.empresas.pagination.page > 1) partes.push(`page=${data.empresas.pagination.page}`);
+    if (excluir !== 'pn' && data.noticias.pagination.page > 1) partes.push(`pn=${data.noticias.pagination.page}`);
+    if (excluir !== 'pr' && data.revistas.pagination.page > 1) partes.push(`pr=${data.revistas.pagination.page}`);
+  }
+  return partes.join('&');
+};
+
+const title = q ? s.resultsFor(q) : s.title;
+---
+<Base lang={lang} title={title} description={s.description} canonicalPath={SEARCH_BASE[lang]} hreflang={false} section="search" noindex>
+  <div class="wrap">
+    <div class="gu-hero">
+      <h1 class="gu-title">{title}</h1>
+      {!q && <p class="gu-subtitle">{s.description}</p>}
+      <form class="gu-search" method="get" action={SEARCH_BASE[lang]} role="search">
+        <input type="search" name="q" value={q} placeholder={s.placeholder} aria-label={s.navLabel} maxlength="80" autocomplete="off" />
+        <button type="submit">{s.button}</button>
+      </form>
+    </div>
+
+    {result.status === 'error' && (
+      <div class="gu-empty">
+        <h2>{s.errorTitle}</h2>
+        <p>{s.errorText}</p>
+      </div>
+    )}
+
+    {data && q && total === 0 && (
+      <div class="gu-empty">
+        <h2>{s.emptyTitle}</h2>
+        <p>{s.emptyText}</p>
+        <ul class="suggestions-list">
+          {s.suggestions.map((sug) => <li>{sug}</li>)}
+        </ul>
+        <p class="gu-search-hint">
+          <a href={`${LEGACY}/index.cgi?i=${lang}`}>{s.browseHome}</a> · <a href={GUIA_BASE[lang]}>{s.browseGuide}</a>
+        </p>
+      </div>
+    )}
+
+    {data && data.empresas.items.length > 0 && (
+      <section class="gu-familia">
+        <div class="gu-familia-head">
+          <h2>{s.companiesTitle}</h2>
+          <span class="gu-familia-count">{data.empresas.pagination.total}</span>
+        </div>
+        <ul class="gu-cards">
+          {data.empresas.items.map((empresa) => (
+            <GuiaEmpresaCard lang={lang} empresa={empresa} origen="buscador" cta={s.viewCompany} />
+          ))}
+        </ul>
+        <Pagination
+          lang={lang}
+          basePath={SEARCH_BASE[lang]}
+          page={data.empresas.pagination.page}
+          totalPages={data.empresas.pagination.totalPages}
+          paramName="page"
+          params={paramsPara('page')}
+        />
+      </section>
+    )}
+
+    {data && data.noticias.items.length > 0 && (
+      <section class="gu-familia">
+        <div class="gu-familia-head">
+          <h2>{s.newsTitle}</h2>
+          <span class="gu-familia-count">{data.noticias.pagination.total}</span>
+        </div>
+        <div class="grid">
+          {data.noticias.items.map((n) => <NewsCard noticia={n} lang={lang} hrefSuffix="?s=1" />)}
+        </div>
+        <Pagination
+          lang={lang}
+          basePath={SEARCH_BASE[lang]}
+          page={data.noticias.pagination.page}
+          totalPages={data.noticias.pagination.totalPages}
+          paramName="pn"
+          params={paramsPara('pn')}
+        />
+      </section>
+    )}
+
+    {data && data.revistas.items.length > 0 && (
+      <section class="gu-familia">
+        <div class="gu-familia-head">
+          <h2>{s.magazineTitle}</h2>
+          <span class="gu-familia-count">{data.revistas.pagination.total}</span>
+        </div>
+        <div class="grid">
+          {data.revistas.items.map((r) => (
+            <article class="card">
+              <a class="card-media" href={`${MAGAZINE_BASE[lang]}/${r.revista}?p=${r.pagina}`} tabindex="-1" aria-hidden="true">
+                <img src={r.imagen} alt="" width="640" height="427" loading="lazy" decoding="async" onerror="this.closest('.card-media').classList.add('is-empty');this.remove()" />
+              </a>
+              <h3 class="card-title">
+                <a href={`${MAGAZINE_BASE[lang]}/${r.revista}?p=${r.pagina}`}>{r.titulo}</a>
+              </h3>
+            </article>
+          ))}
+        </div>
+        <Pagination
+          lang={lang}
+          basePath={SEARCH_BASE[lang]}
+          page={data.revistas.pagination.page}
+          totalPages={data.revistas.pagination.totalPages}
+          paramName="pr"
+          params={paramsPara('pr')}
+        />
+      </section>
+    )}
+
+    {data && data.categorias.length > 0 && (
+      <section class="gu-familia">
+        <div class="gu-familia-head">
+          <h2>{s.categoriesTitle}</h2>
+        </div>
+        <ul class="gu-chips">
+          {data.categorias.map((c) => (
+            <li><a class="gu-chip" href={guiaCategoriaUrl(lang, c.id, c.nombre)}>{c.nombre}</a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+  {q && import.meta.env.PROD && (
+    <script is:inline define:vars={{ q, total }}>
+      window.dataLayer && dataLayer.push({ event: 'search', search_term: q, search_results: total });
+    </script>
+  )}
+</Base>

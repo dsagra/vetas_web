@@ -1,0 +1,313 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import CropModal from '../../components/CropModal.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Mis noticias" canonicalPath="/anunciantes/noticias" section="none" noindex chrome={false}>
+  <Fragment slot="head">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  </Fragment>
+
+  <AnunciantesTopbar activo="noticias" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="noticias-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Mis noticias</h1>
+          <p class="anun-subtitle">Gacetillas de prensa de tu empresa. Se publican al instante en tu Página Web Dinámica y en el archivo de noticias (no en la portada del sitio).</p>
+        </div>
+        <a href="/anunciantes/panel" class="anun-btn-secundario">Volver a estadísticas</a>
+      </div>
+
+      <div class="anun-productos-toolbar">
+        <span class="anun-productos-contador" id="contador"></span>
+        <button type="button" id="btn-agregar" class="anun-btn-agregar">+ Agregar noticia</button>
+      </div>
+
+      <div id="grid" class="anun-productos-grid"></div>
+      <p id="vacio" class="anun-vacio-productos" hidden>Todavía no publicaste ninguna noticia. Agregá la primera con el botón de arriba.</p>
+
+      <div class="anun-perfil-grupo" id="form-wrap" hidden>
+        <h2 id="form-titulo">Agregar noticia</h2>
+        <form id="form-noticia">
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="imagen">Foto de portada <span id="imagen-obligatoria">*</span></label>
+              <input type="file" id="imagen" name="imagen" accept="image/jpeg,image/png,image/webp" />
+              <span class="anun-archivo-actual" id="imagen-actual"></span>
+              <img id="imagen-preview" class="anun-imagen-preview anun-imagen-preview-ancha" hidden alt="Vista previa de la foto recortada" />
+            </div>
+          </div>
+
+          <h3>Español</h3>
+          <p class="anun-perfil-intro">Título y texto son obligatorios.</p>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="titulo">Título *</label>
+              <input type="text" id="titulo" name="titulo" maxlength="200" required />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="copete">Copete (opcional)</label>
+              <input type="text" id="copete" name="copete" maxlength="500" placeholder="Un resumen corto de una línea" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="cuerpo">Texto de la noticia *</label>
+              <textarea id="cuerpo" name="cuerpo" maxlength="10000" required></textarea>
+            </div>
+          </div>
+
+          <h3>Inglés (opcional)</h3>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="tituloEn">Título</label>
+              <input type="text" id="tituloEn" name="tituloEn" maxlength="200" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="copeteEn">Copete</label>
+              <input type="text" id="copeteEn" name="copeteEn" maxlength="500" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="cuerpoEn">Texto</label>
+              <textarea id="cuerpoEn" name="cuerpoEn" maxlength="10000"></textarea>
+            </div>
+          </div>
+
+          <h3>Portugués (opcional)</h3>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="tituloBr">Título</label>
+              <input type="text" id="tituloBr" name="tituloBr" maxlength="200" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="copeteBr">Copete</label>
+              <input type="text" id="copeteBr" name="copeteBr" maxlength="500" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="cuerpoBr">Texto</label>
+              <textarea id="cuerpoBr" name="cuerpoBr" maxlength="10000"></textarea>
+            </div>
+          </div>
+
+          <div class="anun-perfil-acciones">
+            <button type="submit" id="btn-guardar-noticia" class="anun-perfil-guardar">Publicar</button>
+            <button type="button" id="btn-cancelar" class="anun-btn-secundario">Cancelar</button>
+            <span id="msg" class="anun-perfil-msg" role="status"></span>
+          </div>
+
+        </form>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar tus noticias. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <CropModal titulo="Recortá la foto de portada" ayuda="Se muestra apaisada (3:2). Movés y agrandás la imagen para elegir qué parte se ve." />
+
+  <script>
+    import { abrirRecorte } from '../../lib/cropper-client';
+
+    interface Noticia {
+      id: number;
+      titulo: string;
+      copete: string;
+      cuerpo: string;
+      tituloEn: string;
+      copeteEn: string;
+      cuerpoEn: string;
+      tituloBr: string;
+      copeteBr: string;
+      cuerpoBr: string;
+      imagen: string;
+      fecha: string | null;
+    }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    const pedir = async <T,>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data as T;
+    };
+
+    let noticias: Noticia[] = [];
+    let editandoId: number | null = null;
+    const LIMITE = 20;
+    let imagenParaSubir: Blob | null = null;
+    let urlVistaPrevia: string | null = null;
+
+    function renderGrid() {
+      const cantidad = noticias.length === 1 ? '1 noticia publicada' : `${noticias.length} noticias publicadas`;
+      $('contador').textContent = noticias.length >= LIMITE - 3 ? `${cantidad} (máximo ${LIMITE})` : cantidad;
+      const grid = $('grid');
+      $('vacio').hidden = noticias.length > 0;
+      grid.innerHTML = noticias
+        .map(
+          (n) => `
+        <div class="anun-producto-card">
+          <img class="anun-producto-img" src="${n.imagen}" alt="" loading="lazy" />
+          <div class="anun-producto-cuerpo">
+            <span class="anun-producto-rubro">${n.fecha ?? ''}</span>
+            <p class="anun-producto-desc">${escapar(n.titulo)}</p>
+          </div>
+          <div class="anun-producto-acciones">
+            <a href="https://www.vetas.com/noticias/${n.id}" target="_blank" rel="noopener" class="anun-btn-secundario" style="text-align:center; text-decoration:none;">Ver</a>
+            <button type="button" data-accion="editar" data-id="${n.id}">Editar</button>
+            <button type="button" data-accion="eliminar" data-id="${n.id}" class="eliminar">Eliminar</button>
+          </div>
+        </div>`
+        )
+        .join('');
+    }
+
+    async function cargarTodo() {
+      const lista = await pedir<Noticia[]>('/api/anunciantes/noticias');
+      if (!lista) throw new Error('sin datos');
+      noticias = lista;
+      renderGrid();
+      $('cargando').hidden = true;
+      $('noticias-contenido').hidden = false;
+    }
+
+    function limpiarSeleccionDeImagen() {
+      imagenParaSubir = null;
+      if (urlVistaPrevia) URL.revokeObjectURL(urlVistaPrevia);
+      urlVistaPrevia = null;
+      const preview = $('imagen-preview') as HTMLImageElement;
+      preview.hidden = true;
+      preview.src = '';
+    }
+
+    function mostrarVistaPrevia(blob: Blob) {
+      if (urlVistaPrevia) URL.revokeObjectURL(urlVistaPrevia);
+      urlVistaPrevia = URL.createObjectURL(blob);
+      const preview = $('imagen-preview') as HTMLImageElement;
+      preview.src = urlVistaPrevia;
+      preview.hidden = false;
+    }
+
+    const inputImagen = $('imagen') as HTMLInputElement;
+    inputImagen.addEventListener('change', () => {
+      const file = inputImagen.files?.[0];
+      if (!file) return;
+      abrirRecorte(
+        file,
+        { aspectRatio: 3 / 2, outputWidth: 1200, outputHeight: 800 },
+        (blob) => {
+          imagenParaSubir = blob;
+          mostrarVistaPrevia(blob);
+        },
+        () => {
+          inputImagen.value = '';
+        }
+      );
+    });
+
+    function abrirFormulario(noticia: Noticia | null) {
+      editandoId = noticia?.id ?? null;
+      (document.getElementById('form-noticia') as HTMLFormElement).reset();
+      inputImagen.value = '';
+      limpiarSeleccionDeImagen();
+      $('form-titulo').textContent = noticia ? 'Editar noticia' : 'Agregar noticia';
+      $('imagen-obligatoria').hidden = !!noticia;
+      $('imagen-actual').textContent = noticia ? 'Dejá este campo vacío para mantener la foto actual.' : '';
+      $('btn-guardar-noticia').textContent = noticia ? 'Guardar cambios' : 'Publicar';
+      for (const campo of ['titulo', 'copete', 'cuerpo', 'tituloEn', 'copeteEn', 'cuerpoEn', 'tituloBr', 'copeteBr', 'cuerpoBr']) {
+        const el = document.getElementById(campo) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (el) el.value = (noticia?.[campo as keyof Noticia] as string) ?? '';
+      }
+      $('msg').textContent = '';
+      $('form-wrap').hidden = false;
+      $('form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cerrarFormulario() {
+      $('form-wrap').hidden = true;
+      editandoId = null;
+      limpiarSeleccionDeImagen();
+    }
+
+    $('btn-agregar').addEventListener('click', () => {
+      if (noticias.length >= LIMITE) {
+        alert(`Llegaste al máximo de ${LIMITE} noticias.`);
+        return;
+      }
+      abrirFormulario(null);
+    });
+    $('btn-cancelar').addEventListener('click', cerrarFormulario);
+
+    $('grid').addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-accion]');
+      if (!btn) return;
+      const id = parseInt(btn.dataset.id as string, 10);
+      const accion = btn.dataset.accion;
+
+      if (accion === 'editar') {
+        const noticia = noticias.find((n) => n.id === id);
+        if (noticia) abrirFormulario(noticia);
+        return;
+      }
+      if (accion === 'eliminar') {
+        if (!confirm('¿Eliminar esta noticia? No se puede deshacer.')) return;
+        await fetch(`/api/anunciantes/noticias/${id}/eliminar`, { method: 'POST' });
+        await cargarTodo();
+      }
+    });
+
+    $('form-noticia').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!editandoId && !imagenParaSubir) {
+        $('msg').textContent = 'Falta la foto de portada.';
+        $('msg').className = 'anun-perfil-msg error';
+        return;
+      }
+      const btn = $('btn-guardar-noticia') as HTMLButtonElement;
+      btn.disabled = true;
+      $('msg').textContent = editandoId ? 'Guardando…' : 'Publicando…';
+      $('msg').className = 'anun-perfil-msg';
+
+      const datos = new FormData();
+      if (imagenParaSubir) datos.set('imagen', imagenParaSubir, 'foto.jpg');
+      for (const campo of ['titulo', 'copete', 'cuerpo', 'tituloEn', 'copeteEn', 'cuerpoEn', 'tituloBr', 'copeteBr', 'cuerpoBr']) {
+        const el = document.getElementById(campo) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (el) datos.set(campo, el.value);
+      }
+
+      try {
+        const url = editandoId ? `/api/anunciantes/noticias/${editandoId}` : '/api/anunciantes/noticias';
+        const res = await fetch(url, { method: 'POST', body: datos });
+        const json = await res.json();
+        if (!res.ok) {
+          $('msg').textContent = json.message || 'No se pudo guardar la noticia.';
+          $('msg').className = 'anun-perfil-msg error';
+          return;
+        }
+        cerrarFormulario();
+        await cargarTodo();
+      } catch {
+        $('msg').textContent = 'No se pudo guardar. Probá de nuevo.';
+        $('msg').className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    (async () => {
+      const me = await pedir('/api/anunciantes/me');
+      if (!me) {
+        window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+      await cargarTodo();
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

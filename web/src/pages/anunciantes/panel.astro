@@ -1,0 +1,295 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Mi panel" canonicalPath="/anunciantes/panel" section="none" noindex chrome={false}>
+  <AnunciantesTopbar activo="panel" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="panel" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title" id="nombre-empresa">—</h1>
+          <p class="anun-subtitle" id="subtitulo">Así te fue en VETAS.</p>
+        </div>
+        <button type="button" id="btn-salir" class="anun-btn-secundario">Salir</button>
+      </div>
+
+      <section class="anun-historial-destacado">
+        <h2>Historial total</h2>
+        <p class="anun-perfil-intro">Desde que tenés tu Página Web Dinámica en VETAS — nunca se reinicia, solo crece.</p>
+        <div class="anun-historial-hero">
+          <span class="anun-historial-hero-valor" id="historial-hero">—</span>
+          <span class="anun-historial-hero-label">vistas de tu Página Web Dinámica, de siempre</span>
+        </div>
+        <div class="anun-metricas anun-historial-secundarias" id="historial-secundarias"></div>
+      </section>
+
+      <div class="anun-rango" id="rango" role="group" aria-label="Rango de fechas">
+        <button type="button" data-dias="7">Últimos 7 días</button>
+        <button type="button" data-dias="30" aria-pressed="true">Últimos 30 días</button>
+        <button type="button" data-dias="90">Últimos 90 días</button>
+      </div>
+
+      <div class="anun-metricas" id="metricas"></div>
+
+      <section class="anun-seccion" style="margin-bottom: 40px;">
+        <h2>Tendencia acumulada</h2>
+        <p class="anun-perfil-intro">Total acumulado en el período — cada vista y cada clic se suma al anterior, así que la curva nunca baja.</p>
+        <div class="anun-grafico">
+          <svg id="grafico" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Vistas y clics acumulados en el período"></svg>
+          <div class="anun-grafico-leyenda">
+            <span><i style="background: var(--brand);"></i> Vistas de tu Página Web Dinámica (acumuladas)</span>
+            <span><i style="background: var(--forest);"></i> Clics acumulados (web, WhatsApp, redes)</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="anun-seccion" style="margin-bottom: 40px;">
+        <h2>¿Cómo te encontraron?</h2>
+        <div id="origenes"></div>
+      </section>
+
+      <section class="anun-seccion">
+        <h2>Tus banners</h2>
+        <div id="tabla-banners"></div>
+      </section>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar tu panel. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <script>
+    interface Resumen {
+      total_ficha_views: number;
+      ficha_visitantes_unicos: number;
+      total_banner_impressions: number;
+      total_banner_clicks: number;
+      total_website_clicks: number;
+      total_whatsapp_clicks: number;
+      total_social_clicks: number;
+    }
+    interface BannerStat {
+      banner_id: number;
+      impressions: number;
+      clicks: number;
+      unique_visitors: number;
+      ctr_percentage: number | null;
+    }
+    interface OrigenStat { source: string; vistas: number }
+    interface DiaStat { fecha: string; vistas: number; clics: number }
+    interface Historial { vistas: number; impresiones_banner: number; clicks_banner: number; clicks_web: number }
+
+    const NOMBRE_ORIGEN: Record<string, string> = {
+      revista: 'Revista digital',
+      guia: 'Guía internacional',
+      noticias: 'Noticias',
+      busqueda: 'Buscador',
+      home: 'Portada de VETAS',
+      banner: 'Banners',
+      directo: 'Entró directo',
+      otro: 'Otro',
+    };
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const numero = (n: number | null | undefined) => (n ?? 0).toLocaleString('es-AR');
+
+    const pedir = async <T,>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data as T;
+    };
+
+    const metrica = (etiqueta: string, valor: string) => `
+      <div class="anun-metrica">
+        <span class="anun-metrica-valor">${valor}</span>
+        <span class="anun-metrica-label">${etiqueta}</span>
+      </div>`;
+
+    let diasActual = 30;
+    let clienteId = 0;
+
+    function rangoFechas(dias: number) {
+      const fin = new Date();
+      const inicio = new Date();
+      inicio.setDate(inicio.getDate() - dias);
+      return { start_date: inicio.toISOString().slice(0, 19).replace('T', ' '), end_date: fin.toISOString().slice(0, 19).replace('T', ' ') };
+    }
+
+    // Acumulado, no día por día: con poco tráfico diario una serie cruda se ve chata/pareja (sube y baja
+    // cerca de cero); el total acumulado en cambio nunca baja, siempre suma lo de ayer más lo de hoy, así
+    // que se lee como una curva de crecimiento constante — mismos datos reales, solo sumados en vez de
+    // mostrados suelto por día. El eje y las leyendas dejan explícito que es "acumulado", no una vista
+    // día a día, para que no se confunda con picos de tráfico diario que no existieron.
+    function dibujarGrafico(serie: DiaStat[]) {
+      const svg = $('grafico');
+      const ancho = 600;
+      const alto = 160;
+      const margen = 8;
+
+      let acVistas = 0;
+      let acClics = 0;
+      const acumulada = serie.map((d) => {
+        acVistas += d.vistas;
+        acClics += d.clics;
+        return { vistas: acVistas, clics: acClics };
+      });
+
+      const maxValor = Math.max(1, acVistas, acClics);
+      const paso = serie.length > 1 ? (ancho - margen * 2) / (serie.length - 1) : 0;
+      const y = (v: number) => alto - margen - (v / maxValor) * (alto - margen * 2);
+      const puntos = (campo: 'vistas' | 'clics') =>
+        acumulada.map((d, i) => `${(margen + i * paso).toFixed(1)},${y(d[campo]).toFixed(1)}`).join(' ');
+
+      const puntosVistas = puntos('vistas');
+      const finX = (margen + (serie.length - 1) * paso).toFixed(1);
+      const area = `${margen},${alto - margen} ${puntosVistas} ${finX},${alto - margen}`;
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="grad-vistas" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" style="stop-color: var(--brand); stop-opacity: 0.35" />
+            <stop offset="100%" style="stop-color: var(--brand); stop-opacity: 0" />
+          </linearGradient>
+        </defs>
+        <polygon points="${area}" fill="url(#grad-vistas)" />
+        <polyline points="${puntos('clics')}" fill="none" stroke="var(--forest)" stroke-width="2" />
+        <polyline points="${puntosVistas}" fill="none" stroke="var(--brand)" stroke-width="2.5" />
+      `;
+    }
+
+    function renderHistorial(h: Historial) {
+      $('historial-hero').textContent = numero(h.vistas);
+      $('historial-secundarias').innerHTML = [
+        metrica('Impresiones de banner (de siempre)', numero(h.impresiones_banner)),
+        metrica('Clics en banner (de siempre)', numero(h.clicks_banner)),
+        metrica('Clics a tu sitio (de siempre)', numero(h.clicks_web)),
+      ].join('');
+    }
+
+    function renderOrigenes(datos: OrigenStat[]) {
+      const cont = $('origenes');
+      if (!datos || datos.length === 0) {
+        cont.innerHTML = '<p class="anun-vacio">Todavía no hay visitas registradas en este período.</p>';
+        return;
+      }
+      const total = datos.reduce((acc, o) => acc + o.vistas, 0);
+      cont.innerHTML = `<div class="anun-barras">${datos
+        .map((o) => {
+          const pct = total > 0 ? Math.round((o.vistas / total) * 100) : 0;
+          return `
+            <div class="anun-barra-fila">
+              <span class="anun-barra-nombre">${NOMBRE_ORIGEN[o.source] ?? o.source}</span>
+              <span class="anun-barra-pista"><span class="anun-barra-relleno" style="width:${pct}%"></span></span>
+              <span class="anun-barra-valor">${numero(o.vistas)} (${pct}%)</span>
+            </div>`;
+        })
+        .join('')}</div>`;
+    }
+
+    function renderBanners(datos: BannerStat[]) {
+      const cont = $('tabla-banners');
+      if (!datos || datos.length === 0) {
+        cont.innerHTML = '<p class="anun-vacio">Todavía no hay datos de tus banners en este período.</p>';
+        return;
+      }
+      cont.innerHTML = `
+        <table class="anun-tabla">
+          <thead><tr><th>Banner</th><th>Impresiones</th><th>Clics</th><th>CTR</th></tr></thead>
+          <tbody>
+            ${datos
+              .map(
+                (b) => `<tr>
+                  <td>#${b.banner_id}</td>
+                  <td>${numero(b.impressions)}</td>
+                  <td>${numero(b.clicks)}</td>
+                  <td>${b.ctr_percentage != null ? b.ctr_percentage + '%' : '—'}</td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`;
+    }
+
+    async function cargarTodo() {
+      const { start_date, end_date } = rangoFechas(diasActual);
+      const qs = `?start_date=${encodeURIComponent(start_date)}&end_date=${encodeURIComponent(end_date)}`;
+
+      const [resumen, origenesStats, serie, bannersStats] = await Promise.all([
+        pedir<Resumen>(`/api/anunciantes/resumen${qs}`),
+        pedir<OrigenStat[]>(`/api/anunciantes/origenes${qs}`),
+        pedir<DiaStat[]>(`/api/anunciantes/serie-diaria?dias=${diasActual}`),
+        pedir<BannerStat[]>(`/api/anunciantes/banners${qs}`),
+      ]);
+
+      if (!resumen) {
+        $('cargando').hidden = true;
+        $('error').hidden = false;
+        return;
+      }
+
+      const totalClics = resumen.total_website_clicks + resumen.total_whatsapp_clicks + resumen.total_social_clicks;
+      const conversion = resumen.total_ficha_views > 0 ? Math.round((totalClics / resumen.total_ficha_views) * 100) : 0;
+
+      $('subtitulo').textContent = `Así te fue en VETAS en los últimos ${diasActual} días.`;
+      $('metricas').innerHTML = [
+        metrica('Vistas de tu Página Web Dinámica', numero(resumen.total_ficha_views)),
+        metrica('Visitantes únicos', numero(resumen.ficha_visitantes_unicos)),
+        metrica('Tasa de contacto', `${conversion}%`),
+        metrica('Impresiones de banner', numero(resumen.total_banner_impressions)),
+        metrica('Clics en banner', numero(resumen.total_banner_clicks)),
+        metrica('Clics a tu sitio', numero(resumen.total_website_clicks)),
+        metrica('Clics a WhatsApp', numero(resumen.total_whatsapp_clicks)),
+        metrica('Clics a redes sociales', numero(resumen.total_social_clicks)),
+      ].join('');
+
+      if (serie) dibujarGrafico(serie);
+      renderOrigenes(origenesStats ?? []);
+      renderBanners(bannersStats ?? []);
+
+      $('cargando').hidden = true;
+      $('panel').hidden = false;
+    }
+
+    (async () => {
+      const me = await pedir<{ id: number; empresa: string }>('/api/anunciantes/me');
+      if (!me) {
+        window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+      clienteId = me.id;
+      $('nombre-empresa').textContent = me.empresa || 'Tu panel';
+      // No depende del selector de período (7/30/90 días): se pide una sola vez, no en cada cargarTodo().
+      pedir<Historial>('/api/anunciantes/historial').then((h) => {
+        if (h) renderHistorial(h);
+      });
+      await cargarTodo();
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+
+    $('rango').addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-dias]');
+      if (!btn) return;
+      diasActual = parseInt(btn.dataset.dias as string, 10);
+      $('rango').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      $('panel').hidden = true;
+      $('cargando').hidden = false;
+      cargarTodo().catch(() => {
+        $('cargando').hidden = true;
+        $('error').hidden = false;
+      });
+    });
+
+    $('btn-salir').addEventListener('click', async () => {
+      await fetch('/api/anunciantes/logout', { method: 'POST' });
+      window.location.href = '/anunciantes/ingresar';
+    });
+  </script>
+</Base>

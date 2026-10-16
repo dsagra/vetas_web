@@ -1,0 +1,4 @@
+BACKUP DE LA BASE vetas_VETAS2 FALLÓ (2026-09-26 17:08:02): no se puede leer .vetas_backup.cnf (ver ops/backup/README.md, paso 1)
+Carpeta: backups/db (8.0K)
+daily: sin archivos
+monthly: sin archivos

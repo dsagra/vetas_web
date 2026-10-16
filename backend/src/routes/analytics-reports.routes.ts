@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import * as reportsController from '../controllers/analytics-reports.controller';
+import { requireAdminKey } from '../middlewares/adminAuth';
 
 const router = Router();
+
+// Estas rutas devuelven estadísticas por cliente: antes no tenían ninguna autenticación.
+router.use(requireAdminKey);
 
 /**
  * @route   GET /api/analytics/reports/banners/:client_id

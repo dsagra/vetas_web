@@ -1,0 +1,173 @@
+---
+// "Recibí VETAS en tu mail" — antes era un fragmento HTML con estilos embebidos que posteaba directo a
+// suscripcion.cgi (ver legacy-fragments/suscripcion-*.html, ya no se usan). Reescrito para postear a
+// /api/suscripcion con reCAPTCHA invisible, mismo mecanismo que el formulario de contacto (scripts/contacto.ts).
+import type { Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const recaptchaSiteKey = process.env.RECAPTCHA_SITE_KEY ?? '6LdMFXAUAAAAAB_UlEC3ioDMoEWycTTHiv4Zdavv';
+
+const CONTENT: Record<Lang, {
+  h2: string;
+  bajada: string;
+  beneficios: string[];
+  h3: string;
+  emailLabel: string;
+  nombreLabel: string;
+  webLabel: string;
+  boton: string;
+  footer: string;
+  labels: { sending: string; send: string; success: string; yaEstaba: string; errorGeneric: string; errorCaptcha: string; errorTooMany: string; errorUnavailable: string };
+}> = {
+  es: {
+    h2: 'Recibí VETAS en tu mail',
+    bajada: 'La revista líder de la industria de la madera y el mueble en Latinoamérica, ahora en formato digital.',
+    beneficios: ['Ediciones digitales completas', 'Notas técnicas y tendencias del sector', 'Cobertura de ferias y eventos internacionales', 'Contenido exclusivo para suscriptores', 'Novedades directo a tu mail'],
+    h3: 'Suscribite gratis',
+    emailLabel: 'Email *',
+    nombreLabel: 'Nombre (opcional)',
+    webLabel: 'Sitio web (opcional)',
+    boton: 'Suscribirme a VETAS',
+    footer: 'Gratuito · Sin spam · Podés darte de baja cuando quieras',
+    labels: {
+      sending: 'Enviando…',
+      send: 'Suscribirme a VETAS',
+      success: '¡Listo! Ya estás suscripto a VETAS.',
+      yaEstaba: 'Ya estabas suscripto — no hace falta que hagas nada más.',
+      errorGeneric: 'No pudimos procesar tu suscripción. Probá de nuevo.',
+      errorCaptcha: 'No pudimos verificar que sos una persona. Probá de nuevo.',
+      errorTooMany: 'Demasiados intentos. Probá de nuevo más tarde.',
+      errorUnavailable: 'El formulario no está disponible en este momento.',
+    },
+  },
+  en: {
+    h2: 'Receive VETAS in your inbox',
+    bajada: 'The leading magazine for the wood and furniture industry in Latin America, now in digital format.',
+    beneficios: ['Complete digital editions', 'Technical articles and industry trends', 'Coverage of international fairs and events', 'Exclusive content for subscribers', 'News straight to your inbox'],
+    h3: 'Subscribe for free',
+    emailLabel: 'Email *',
+    nombreLabel: 'Name (optional)',
+    webLabel: 'Website (optional)',
+    boton: 'Subscribe to VETAS',
+    footer: 'Free · No spam · Unsubscribe anytime',
+    labels: {
+      sending: 'Sending…',
+      send: 'Subscribe to VETAS',
+      success: 'Done! You’re now subscribed to VETAS.',
+      yaEstaba: 'You were already subscribed — nothing else to do.',
+      errorGeneric: 'We couldn’t process your subscription. Please try again.',
+      errorCaptcha: 'We couldn’t verify you’re not a robot. Please try again.',
+      errorTooMany: 'Too many attempts. Please try again later.',
+      errorUnavailable: 'The form isn’t available right now.',
+    },
+  },
+  br: {
+    h2: 'Receba VETAS no seu e-mail',
+    bajada: 'A revista líder da indústria da madeira e móveis na América Latina, agora em formato digital.',
+    beneficios: ['Edições digitais completas', 'Artigos técnicos e tendências do setor', 'Cobertura de feiras e eventos internacionais', 'Conteúdo exclusivo para assinantes', 'Novidades direto no seu e-mail'],
+    h3: 'Assine gratuitamente',
+    emailLabel: 'E-mail *',
+    nombreLabel: 'Nome (opcional)',
+    webLabel: 'Site (opcional)',
+    boton: 'Assinar VETAS',
+    footer: 'Gratuito · Sem spam · Cancele quando quiser',
+    labels: {
+      sending: 'Enviando…',
+      send: 'Assinar VETAS',
+      success: 'Pronto! Você já está inscrito na VETAS.',
+      yaEstaba: 'Você já estava inscrito — não precisa fazer mais nada.',
+      errorGeneric: 'Não conseguimos processar sua inscrição. Tente novamente.',
+      errorCaptcha: 'Não conseguimos verificar que você não é um robô. Tente novamente.',
+      errorTooMany: 'Muitas tentativas. Tente novamente mais tarde.',
+      errorUnavailable: 'O formulário não está disponível no momento.',
+    },
+  },
+};
+
+const c = CONTENT[lang];
+const data = { lang, api: origin, siteKey: recaptchaSiteKey, labels: c.labels };
+---
+<section class="sus-section" id="suscripcion-form">
+  <div class="sus-content">
+    <div class="sus-info">
+      <h2>{c.h2}</h2>
+      <p class="sus-bajada">{c.bajada}</p>
+      <ul class="sus-beneficios">
+        {c.beneficios.map((b) => <li>{b}</li>)}
+      </ul>
+    </div>
+
+    <div class="sus-form-wrapper">
+      <h3>{c.h3}</h3>
+      <form novalidate>
+        <div class="sus-field">
+          <label for="sus-email">{c.emailLabel}</label>
+          <input type="email" id="sus-email" name="email" required autocomplete="email" maxlength="255" />
+        </div>
+        <div class="sus-row">
+          <div class="sus-field">
+            <label for="sus-nombre">{c.nombreLabel}</label>
+            <input type="text" id="sus-nombre" name="nombre" autocomplete="name" maxlength="255" />
+          </div>
+          <div class="sus-field">
+            <label for="sus-web">{c.webLabel}</label>
+            <input type="url" id="sus-web" name="web" autocomplete="url" maxlength="255" placeholder="https://" />
+          </div>
+        </div>
+        <!-- Campo trampa para bots: las personas no lo ven ni lo completan -->
+        <div class="sus-trap" aria-hidden="true"><label>Teléfono<input type="text" name="telefono" tabindex="-1" autocomplete="off" /></label></div>
+        <p class="sus-status" role="status" aria-live="polite"></p>
+        <div class="sus-recaptcha"></div>
+        <button type="submit" class="sus-submit">{c.boton}</button>
+        <p class="sus-footer">{c.footer}</p>
+      </form>
+    </div>
+  </div>
+
+  <script type="application/json" id="sus-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  <script>import '../scripts/suscripcion.ts';</script>
+</section>
+
+<style>
+  .sus-section { margin: 28px 0 0; padding: 24px 26px; background: var(--paper); border: 1px solid #e3e8de; border-radius: 14px; }
+  .sus-content { display: grid; gap: 20px; grid-template-columns: 1fr; align-items: center; }
+  @media (min-width: 800px) { .sus-content { grid-template-columns: 1fr 1fr; gap: 36px; } }
+
+  .sus-info h2 { font-family: var(--serif); font-weight: 600; font-size: 1.4rem; color: var(--ink); margin: 0 0 6px; }
+  .sus-bajada { color: var(--ink-soft); font-size: 0.89rem; line-height: 1.4; margin: 0 0 10px; }
+  .sus-beneficios { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .sus-beneficios li { position: relative; padding-left: 22px; color: var(--ink); font-size: 0.85rem; }
+  .sus-beneficios li::before { content: '✓'; position: absolute; left: 0; color: var(--brand); font-weight: 700; }
+
+  .sus-form-wrapper { background: #fff; border-radius: 10px; padding: 16px 18px; box-shadow: 0 2px 12px rgba(20, 40, 27, 0.06); }
+  .sus-form-wrapper h3 { font-family: var(--serif); font-weight: 600; font-size: 0.96rem; color: var(--ink); margin: 0 0 10px; text-align: center; }
+  .sus-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .sus-row { display: grid; grid-template-columns: 1fr; gap: 0 10px; }
+  @media (min-width: 420px) { .sus-row { grid-template-columns: 1fr 1fr; } }
+  .sus-field { margin-bottom: 8px; }
+  .sus-field label { display: block; margin-bottom: 3px; font-weight: 600; font-size: 0.76rem; color: var(--ink); }
+  .sus-field input {
+    width: 100%; padding: 7px 9px; color: var(--ink); background: var(--paper); border: 1px solid #b9c3b3;
+    border-radius: 6px; font: inherit; font-weight: 400; font-size: 0.86rem;
+  }
+  .sus-field input:focus-visible { outline: 3px solid var(--deep); outline-offset: 1px; border-color: var(--deep); background: #fff; }
+
+  .sus-status { min-height: 1.1em; margin: 4px 0 2px; font-weight: 600; font-size: 0.82rem; }
+  .sus-status.is-error { color: #b3261e; }
+  .sus-status.is-ok { color: var(--deep); }
+
+  .sus-submit {
+    width: 100%; margin-top: 2px; padding: 9px; background: var(--brand); color: var(--forest); border: none;
+    border-radius: var(--radius); font-weight: 700; font-size: 0.9rem; cursor: pointer;
+  }
+  .sus-submit:hover { background: var(--forest); color: #fff; }
+  .sus-submit[disabled] { opacity: 0.6; cursor: progress; }
+  .sus-footer { text-align: center; margin: 7px 0 0; font-size: 0.74rem; color: var(--ink-soft); }
+
+  @media (max-width: 640px) { .sus-section { padding: 20px 16px; } }
+</style>

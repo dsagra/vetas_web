@@ -1,0 +1,28 @@
+---
+// Modal de recorte compartido por cualquier página del panel de anunciantes que suba una imagen (fotos
+// de producto, logo). La lógica vive en ../lib/cropper-client.ts (abrirRecorte); esto solo pone el
+// markup fijo (mismos ids en toda página que lo use, una sola vez por página) y carga Cropper.js.
+interface Props {
+  titulo?: string;
+  ayuda?: string;
+}
+const { titulo = 'Recortá tu foto', ayuda = 'Movés y agrandás la imagen para elegir qué parte se ve.' } = Astro.props;
+---
+<div id="crop-modal" class="anun-crop-modal" hidden>
+  <div class="anun-crop-modal-inner">
+    <h2>{titulo}</h2>
+    <p class="anun-crop-ayuda">{ayuda}</p>
+    <div class="anun-crop-contenedor">
+      <img id="crop-imagen" alt="" />
+    </div>
+    <div class="anun-perfil-acciones">
+      <button type="button" id="btn-crop-confirmar" class="anun-perfil-guardar">Usar esta foto</button>
+      <button type="button" id="btn-crop-cancelar" class="anun-btn-secundario">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Carga bloqueante a propósito (sin defer/async): tiene que estar disponible como window.Cropper antes
+     de que corra el <script> de la página que usa abrirRecorte(). Si el CDN falla, Cropper queda
+     undefined y esa función se degrada solita (sube el archivo sin recortar, no rompe el formulario). -->
+<script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>

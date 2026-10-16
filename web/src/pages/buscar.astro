@@ -1,0 +1,7 @@
+---
+import SearchView from '../components/SearchView.astro';
+import { loadBusquedaGlobal } from '../lib/pages';
+
+const result = await loadBusquedaGlobal(Astro, 'es');
+---
+<SearchView lang="es" result={result} />

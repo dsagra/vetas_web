@@ -1,0 +1,260 @@
+---
+import Base from '../../layouts/Base.astro';
+import AdminTopbar from '../../components/AdminTopbar.astro';
+import CropModal from '../../components/CropModal.astro';
+import '../../styles/anunciantes.css';
+import '../../styles/admin.css';
+---
+<Base lang="es" title="Noticias" canonicalPath="/vetas-admin/noticias" section="none" noindex chrome={false}>
+  <Fragment slot="head">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  </Fragment>
+
+  <AdminTopbar activo="noticias" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="noticias-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Noticias</h1>
+          <p class="anun-subtitle">Las que publicás acá son noticias propias de VETAS (sin anunciante asociado). También podés editar o borrar las de los anunciantes.</p>
+        </div>
+        <button type="button" id="btn-agregar" class="anun-btn-agregar">+ Nueva noticia</button>
+      </div>
+
+      <div class="anun-perfil-grupo" id="form-wrap" hidden>
+        <h2 id="form-titulo">Nueva noticia</h2>
+        <form id="form-noticia">
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="imagen">Foto de portada <span id="imagen-obligatoria">*</span></label>
+              <input type="file" id="imagen" name="imagen" accept="image/jpeg,image/png,image/webp" />
+              <span class="anun-archivo-actual" id="imagen-actual"></span>
+              <img id="imagen-preview" class="anun-imagen-preview anun-imagen-preview-ancha" hidden alt="Vista previa de la foto recortada" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label class="anun-checkbox-linea"><input type="checkbox" id="enHome" checked /> Mostrar en "últimas noticias" de la portada</label>
+            </div>
+          </div>
+          <p id="aviso-rico" class="anun-nota" hidden>Esta noticia tiene formato avanzado (negritas, links, imágenes). Si guardás el texto desde acá, se convierte a texto plano con párrafos.</p>
+
+          <h3>Español</h3>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full"><label for="titulo">Título *</label><input type="text" id="titulo" maxlength="200" required /></div>
+            <div class="anun-perfil-campo full"><label for="copete">Copete (opcional)</label><input type="text" id="copete" maxlength="500" /></div>
+            <div class="anun-perfil-campo full"><label for="cuerpo">Texto *</label><textarea id="cuerpo" maxlength="20000" rows="10" required></textarea></div>
+          </div>
+          <h3>Inglés (opcional)</h3>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full"><label for="tituloEn">Título</label><input type="text" id="tituloEn" maxlength="200" /></div>
+            <div class="anun-perfil-campo full"><label for="copeteEn">Copete</label><input type="text" id="copeteEn" maxlength="500" /></div>
+            <div class="anun-perfil-campo full"><label for="cuerpoEn">Texto</label><textarea id="cuerpoEn" maxlength="20000" rows="8"></textarea></div>
+          </div>
+          <h3>Portugués (opcional)</h3>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full"><label for="tituloBr">Título</label><input type="text" id="tituloBr" maxlength="200" /></div>
+            <div class="anun-perfil-campo full"><label for="copeteBr">Copete</label><input type="text" id="copeteBr" maxlength="500" /></div>
+            <div class="anun-perfil-campo full"><label for="cuerpoBr">Texto</label><textarea id="cuerpoBr" maxlength="20000" rows="8"></textarea></div>
+          </div>
+
+          <div class="anun-perfil-acciones">
+            <button type="submit" id="btn-guardar" class="anun-perfil-guardar">Publicar</button>
+            <button type="button" id="btn-cancelar" class="anun-btn-secundario">Cancelar</button>
+            <span id="msg" class="anun-perfil-msg" role="status"></span>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-tools">
+        <input type="search" id="buscar" placeholder="Buscar por título o empresa…" />
+        <label><input type="checkbox" id="solo-propias" /> Solo las de VETAS</label>
+        <span class="anun-perfil-intro" id="total"></span>
+      </div>
+      <div id="lista" class="admin-tabla-scroll"></div>
+      <div class="admin-pag">
+        <button type="button" id="pag-ant" class="anun-btn-secundario">← Anterior</button>
+        <span id="pag-info"></span>
+        <button type="button" id="pag-sig" class="anun-btn-secundario">Siguiente →</button>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden><p>No pudimos cargar las noticias. Probá recargar la página en un momento.</p></div>
+  </div>
+
+  <CropModal titulo="Recortá la foto de portada" ayuda="Se muestra apaisada (3:2). Movés y agrandás la imagen para elegir qué parte se ve." />
+
+  <script>
+    import { abrirRecorte } from '../../lib/cropper-client';
+
+    interface Noticia {
+      id: number; titulo: string; copete: string; cuerpo: string;
+      tituloEn: string; copeteEn: string; cuerpoEn: string;
+      tituloBr: string; copeteBr: string; cuerpoBr: string;
+      fecha: string | null; clienteId: number; empresa: string; enHome: boolean; formatoRico: boolean;
+    }
+    interface Lista { items: Noticia[]; total: number; page: number; limit: number }
+
+    const CAMPOS = ['titulo', 'copete', 'cuerpo', 'tituloEn', 'copeteEn', 'cuerpoEn', 'tituloBr', 'copeteBr', 'cuerpoBr'] as const;
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    let items: Noticia[] = [];
+    let pagina = 1;
+    let busqueda = '';
+    let editandoId: number | null = null;
+    let imagenParaSubir: Blob | null = null;
+    let urlVistaPrevia: string | null = null;
+
+    async function cargarLista() {
+      const qs = `page=${pagina}&q=${encodeURIComponent(busqueda)}&propias=${(($('solo-propias') as HTMLInputElement).checked ? 1 : 0)}`;
+      const res = await fetch(`/api/admin/panel/noticias?${qs}`);
+      if (res.status === 401) { window.location.href = '/vetas-admin/ingresar'; return; }
+      if (!res.ok) throw new Error('sin datos');
+      const r = (await res.json()).data as Lista;
+      items = r.items;
+      const paginas = Math.max(1, Math.ceil(r.total / r.limit));
+      $('total').textContent = `${r.total.toLocaleString('es-AR')} noticia${r.total === 1 ? '' : 's'}`;
+      $('pag-info').textContent = `Página ${r.page} de ${paginas}`;
+      ($('pag-ant') as HTMLButtonElement).disabled = r.page <= 1;
+      ($('pag-sig') as HTMLButtonElement).disabled = r.page >= paginas;
+      $('lista').innerHTML = items.length === 0
+        ? '<p class="anun-vacio">No hay noticias que coincidan.</p>'
+        : `<table class="anun-tabla"><thead><tr><th>Fecha</th><th>Título</th><th>Origen</th><th>Portada</th><th></th></tr></thead><tbody>
+          ${items.map((n) => `<tr>
+            <td>${n.fecha ?? ''}</td>
+            <td>${escapar(n.titulo)}</td>
+            <td>${n.clienteId ? escapar(n.empresa || `Cliente #${n.clienteId}`) : '<span class="admin-etiqueta">VETAS</span>'}</td>
+            <td><span class="admin-etiqueta ${n.enHome ? '' : 'off'}">${n.enHome ? 'Sí' : 'No'}</span></td>
+            <td><div class="admin-tabla-acciones">
+              <a class="sec" href="https://www.vetas.com/noticias/${n.id}" target="_blank" rel="noopener">Ver</a>
+              <button type="button" data-accion="editar" data-id="${n.id}">Editar</button>
+              <button type="button" class="peligro" data-accion="eliminar" data-id="${n.id}">Eliminar</button>
+            </div></td></tr>`).join('')}</tbody></table>`;
+    }
+
+    function limpiarImagen() {
+      imagenParaSubir = null;
+      if (urlVistaPrevia) URL.revokeObjectURL(urlVistaPrevia);
+      urlVistaPrevia = null;
+      const p = $('imagen-preview') as HTMLImageElement;
+      p.hidden = true;
+      p.src = '';
+    }
+
+    const inputImagen = $('imagen') as HTMLInputElement;
+    inputImagen.addEventListener('change', () => {
+      const file = inputImagen.files?.[0];
+      if (!file) return;
+      abrirRecorte(
+        file,
+        { aspectRatio: 3 / 2, outputWidth: 1200, outputHeight: 800 },
+        (blob) => {
+          imagenParaSubir = blob;
+          if (urlVistaPrevia) URL.revokeObjectURL(urlVistaPrevia);
+          urlVistaPrevia = URL.createObjectURL(blob);
+          const p = $('imagen-preview') as HTMLImageElement;
+          p.src = urlVistaPrevia;
+          p.hidden = false;
+        },
+        () => { inputImagen.value = ''; }
+      );
+    });
+
+    function abrirFormulario(n: Noticia | null) {
+      editandoId = n?.id ?? null;
+      ($('form-noticia') as HTMLFormElement).reset();
+      inputImagen.value = '';
+      limpiarImagen();
+      $('form-titulo').textContent = n ? `Editar noticia #${n.id}` : 'Nueva noticia';
+      $('imagen-obligatoria').hidden = !!n;
+      $('imagen-actual').textContent = n ? 'Dejá este campo vacío para mantener la foto actual.' : '';
+      $('btn-guardar').textContent = n ? 'Guardar cambios' : 'Publicar';
+      $('aviso-rico').hidden = !n?.formatoRico;
+      ($('enHome') as HTMLInputElement).checked = n ? n.enHome : true;
+      for (const c of CAMPOS) ($(c) as HTMLInputElement).value = n ? n[c] : '';
+      $('msg').textContent = '';
+      $('form-wrap').hidden = false;
+      $('form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cerrarFormulario() {
+      $('form-wrap').hidden = true;
+      editandoId = null;
+      limpiarImagen();
+    }
+
+    $('btn-agregar').addEventListener('click', () => abrirFormulario(null));
+    $('btn-cancelar').addEventListener('click', cerrarFormulario);
+
+    $('lista').addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-accion]');
+      if (!btn) return;
+      const id = parseInt(btn.dataset.id as string, 10);
+      if (btn.dataset.accion === 'editar') {
+        const n = items.find((x) => x.id === id);
+        if (n) abrirFormulario(n);
+        return;
+      }
+      if (!confirm('¿Eliminar esta noticia? No se puede deshacer.')) return;
+      await fetch(`/api/admin/panel/noticias/${id}/eliminar`, { method: 'POST' });
+      await cargarLista();
+    });
+
+    $('form-noticia').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!editandoId && !imagenParaSubir) {
+        $('msg').textContent = 'Falta la foto de portada.';
+        $('msg').className = 'anun-perfil-msg error';
+        return;
+      }
+      const btn = $('btn-guardar') as HTMLButtonElement;
+      btn.disabled = true;
+      $('msg').textContent = editandoId ? 'Guardando…' : 'Publicando…';
+      $('msg').className = 'anun-perfil-msg';
+
+      const datos = new FormData();
+      if (imagenParaSubir) datos.set('imagen', imagenParaSubir, 'foto.jpg');
+      for (const c of CAMPOS) datos.set(c, ($(c) as HTMLInputElement).value);
+      datos.set('enHome', ($('enHome') as HTMLInputElement).checked ? '1' : '0');
+
+      try {
+        const res = await fetch(editandoId ? `/api/admin/panel/noticias/${editandoId}` : '/api/admin/panel/noticias', { method: 'POST', body: datos });
+        const json = await res.json();
+        if (!res.ok) {
+          $('msg').textContent = json.message || 'No se pudo guardar la noticia.';
+          $('msg').className = 'anun-perfil-msg error';
+          return;
+        }
+        cerrarFormulario();
+        pagina = 1;
+        await cargarLista();
+      } catch {
+        $('msg').textContent = 'No se pudo guardar. Probá de nuevo.';
+        $('msg').className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    let temporizador: number | undefined;
+    $('buscar').addEventListener('input', (e) => {
+      clearTimeout(temporizador);
+      temporizador = window.setTimeout(() => { busqueda = (e.target as HTMLInputElement).value.trim(); pagina = 1; cargarLista(); }, 300);
+    });
+    $('solo-propias').addEventListener('change', () => { pagina = 1; cargarLista(); });
+    $('pag-ant').addEventListener('click', () => { pagina--; cargarLista(); });
+    $('pag-sig').addEventListener('click', () => { pagina++; cargarLista(); });
+
+    (async () => {
+      const me = await fetch('/api/admin/panel/me');
+      if (!me.ok) { window.location.href = '/vetas-admin/ingresar'; return; }
+      await cargarLista();
+      $('cargando').hidden = true;
+      $("noticias-contenido").hidden = false;
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

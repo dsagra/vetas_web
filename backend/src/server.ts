@@ -1,3 +1,4 @@
+import './utils/fileLogger'; // Primero que nada: para capturar hasta errores de arranque en logs/app.log
 import app from './app';
 import config from './config/config';
 import { testConnection } from './config/database';

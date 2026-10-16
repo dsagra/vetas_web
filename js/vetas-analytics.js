@@ -47,8 +47,10 @@
       // Obtener o crear session_id
       this.sessionId = this.getOrCreateSessionId();
 
-      // Iniciar sesión en el backend
-      this.startSession();
+      // Iniciar sesión en el backend. sessionReady queda guardado para que cualquier evento que dependa
+      // de que la sesión ya exista en la base (todos: tienen FK a ANALYTICS_SESSIONS) pueda esperarlo en
+      // vez de mandarse en paralelo y arriesgarse a una condición de carrera.
+      this.sessionReady = this.startSession();
 
       // Configurar listeners
       this.setupListeners();
@@ -82,16 +84,21 @@
     },
 
     /**
-     * Iniciar sesión en el backend
+     * Iniciar sesión en el backend. Manda el session_id que el script ya está usando (el de
+     * sessionStorage): antes no se mandaba, así que el servidor generaba uno DISTINTO y el script recién
+     * lo adoptaba cuando volvía la respuesta — mientras tanto, cualquier evento tracking (banner, clic,
+     * vista de ficha) usaba un session_id que no existía todavía en ANALYTICS_SESSIONS, y como todas esas
+     * tablas tienen FK contra esa sesión, el insert fallaba (500) sin que se viera en ningún lado.
      */
     startSession: function () {
       const data = {
+        session_id: this.sessionId,
         referrer: document.referrer,
         landing_page: window.location.href,
         language: this.config.language,
       };
 
-      this.sendRequest('/session', data, 'POST')
+      return this.sendRequest('/session', data, 'POST', true)
         .then((response) => {
           if (response.session_id) {
             this.sessionId = response.session_id;
@@ -102,6 +109,12 @@
         .catch((error) => {
           console.error('Error al iniciar sesión:', error);
         });
+    },
+
+    /** Promesa que resuelve cuando la sesión ya existe confirmada en el servidor. Los eventos que
+     *  dependen de eso (todos, por la FK) la esperan antes de mandarse. */
+    whenSessionReady: function () {
+      return this.sessionReady || Promise.resolve();
     },
 
     /**
@@ -267,6 +280,23 @@
     },
 
     /**
+     * Trackear que se vio la ficha de una empresa, y desde dónde (revista, guia, noticias, busqueda,
+     * home, banner, directo, otro)
+     */
+    trackCompanyView: function (clientId, source = 'directo') {
+      const data = {
+        session_id: this.sessionId,
+        client_id: parseInt(clientId),
+        source: source,
+        source_page: window.location.href,
+        timestamp: new Date().toISOString(),
+      };
+
+      this.sendRequest('/company/view', data, 'POST');
+      this.log('Company view tracked:', data);
+    },
+
+    /**
      * Enviar cola de eventos en batch
      */
     flushQueue: function (synchronous = false) {
@@ -295,28 +325,34 @@
     },
 
     /**
-     * Enviar request al backend
+     * Enviar request al backend. Salvo el propio POST /session (esSesion=true, se manda ya), todo lo
+     * demás espera whenSessionReady() primero: son eventos con FK contra ANALYTICS_SESSIONS, y si se
+     * mandan antes de que esa fila exista confirmada en el servidor, el insert falla en silencio (500,
+     * sin que se note en la página — así es como se perdía el tracking de banners/noticias/fichas en la
+     * primera carga de cada sesión nueva).
      */
-    sendRequest: function (endpoint, data, method = 'POST') {
+    sendRequest: function (endpoint, data, method = 'POST', esSesion = false) {
       const url = this.config.apiUrl + endpoint;
-
-      return fetch(url, {
-        method: method,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      })
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error('HTTP error ' + response.status);
-          }
-          return response.json();
+      const hacer = () =>
+        fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(data),
         })
-        .catch((error) => {
-          console.error('Error en request:', error);
-          throw error;
-        });
+          .then((response) => {
+            if (!response.ok) {
+              throw new Error('HTTP error ' + response.status);
+            }
+            return response.json();
+          })
+          .catch((error) => {
+            console.error('Error en request:', error);
+            throw error;
+          });
+
+      return esSesion ? hacer() : this.whenSessionReady().then(hacer);
     },
 
     /**

@@ -1,0 +1,7 @@
+---
+import GuiaIndexView from '../../components/GuiaIndexView.astro';
+import { loadGuiaArbol } from '../../lib/pages';
+
+const result = await loadGuiaArbol(Astro, 'es');
+---
+<GuiaIndexView lang="es" result={result} />

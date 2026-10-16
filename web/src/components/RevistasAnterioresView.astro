@@ -1,0 +1,125 @@
+---
+import Base from '../layouts/Base.astro';
+import Pagination from './Pagination.astro';
+import '../styles/revistas-anteriores.css';
+import type { EdicionesAnterioresResult } from '../lib/pages';
+import { STRINGS, MAGAZINE_BASE, REVISTAS_ANTERIORES_BASE, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  result: EdicionesAnterioresResult;
+}
+const { lang, result } = Astro.props;
+const t = STRINGS[lang];
+const r = t.revistasAnteriores;
+const basePath = REVISTAS_ANTERIORES_BASE[lang];
+const { filtros } = result;
+const data = result.status === 'ok' ? result.data : null;
+
+// Para conservar los filtros al paginar y al cambiar de idioma
+const paramsFiltros = new URLSearchParams();
+if (filtros.anio) paramsFiltros.set('anio', String(filtros.anio));
+if (filtros.desde) paramsFiltros.set('desde', String(filtros.desde));
+if (filtros.hasta) paramsFiltros.set('hasta', String(filtros.hasta));
+if (filtros.buscar) paramsFiltros.set('buscar', filtros.buscar);
+const paginationParams = paramsFiltros.toString();
+
+const hrefEdicion = (id: number) => `${MAGAZINE_BASE[lang]}/${id}`;
+
+// Solo tiene sentido indexar la página sin filtros (con filtros ya es noindex)
+const jsonLd = data && paginationParams === '' && {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: r.title,
+  description: r.description,
+  url: `https://www.vetas.com${basePath}`,
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: data.items.map((e, i) => ({
+      '@type': 'ListItem',
+      position: (data.pagination.page - 1) * data.pagination.limit + i + 1,
+      url: `https://www.vetas.com${hrefEdicion(e.id)}`,
+      name: `N°${e.id}${e.mes ? ` — ${e.mes}` : ''}`,
+    })),
+  },
+};
+---
+<Base lang={lang} title={r.title} description={r.description} canonicalPath={basePath} hreflang={false} section="magazine" noindex={paginationParams !== ''}>
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+  <div class="wrap">
+    <div class="ediciones-hero">
+      <h1 class="ediciones-title">{r.title}</h1>
+      <p class="ediciones-subtitle">{r.description}</p>
+    </div>
+
+    <form class="ediciones-filtros" method="get" action={basePath}>
+      <div>
+        <label for="f-anio">{r.filterYear}</label>
+        <input id="f-anio" type="text" inputmode="numeric" name="anio" value={filtros.anio ?? ''} placeholder="2026" maxlength="4" />
+      </div>
+      <div>
+        <label for="f-desde">{r.filterFrom}</label>
+        <input id="f-desde" type="text" inputmode="numeric" name="desde" value={filtros.desde ?? ''} placeholder="500" maxlength="5" />
+      </div>
+      <div>
+        <label for="f-hasta">{r.filterTo}</label>
+        <input id="f-hasta" type="text" inputmode="numeric" name="hasta" value={filtros.hasta ?? ''} placeholder="526" maxlength="5" />
+      </div>
+      <div>
+        <label for="f-buscar">{r.filterSearch}</label>
+        <input id="f-buscar" type="text" name="buscar" value={filtros.buscar ?? ''} maxlength="100" />
+      </div>
+      <button type="submit">{r.filterButton}</button>
+      {paginationParams && <a class="ediciones-limpiar" href={basePath}>{r.clearFilters}</a>}
+    </form>
+
+    {result.status === 'error' && (
+      <div class="state">
+        <h2>{r.errorTitle}</h2>
+        <p>{r.errorText}</p>
+      </div>
+    )}
+
+    {data && data.items.length === 0 && (
+      <div class="state">
+        <h2>{r.emptyTitle}</h2>
+        <p>{r.emptyText}</p>
+      </div>
+    )}
+
+    {data && data.items.length > 0 && (
+      <>
+        <ul class="ediciones-grid">
+          {data.items.map((e) => (
+            <li class="edicion-card">
+              <a class="edicion-cover skeleton" href={hrefEdicion(e.id)} tabindex="-1" aria-hidden="true">
+                <img
+                  src={e.portada}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  onload="this.closest('.edicion-cover').classList.remove('skeleton')"
+                  onerror="this.closest('.edicion-cover').classList.remove('skeleton');this.remove()"
+                />
+              </a>
+              <div class="edicion-body">
+                <h2 class="edicion-title"><a href={hrefEdicion(e.id)}>N°{e.id}</a></h2>
+                {e.mes && <p class="edicion-fecha">{e.mes}</p>}
+                {e.bullets.length > 0 && (
+                  <div class="edicion-notas">
+                    {e.bullets.slice(0, 5).map((b) => (
+                      <a class="edicion-nota" href={`${hrefEdicion(e.id)}?p=${b.pagina}`}>{b.titulo}</a>
+                    ))}
+                  </div>
+                )}
+                <a class="edicion-cta" href={hrefEdicion(e.id)}>{r.leerEdicion} →</a>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <Pagination lang={lang} basePath={basePath} page={data.pagination.page} totalPages={data.pagination.totalPages} params={paginationParams} />
+      </>
+    )}
+  </div>
+</Base>

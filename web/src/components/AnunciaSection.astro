@@ -1,0 +1,237 @@
+---
+// "Anunciá con nosotros" (home): elige Revista / Solo web / Ambos ahí mismo y deja sus datos — reCAPTCHA
+// invisible + POST a /api/anunciar, mismo mecanismo que SubscriptionSection (scripts/suscripcion.ts), pero
+// guardado aparte (ANUNCIA_LEADS) porque es un público comercial, no un lector.
+import type { Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+const recaptchaSiteKey = process.env.RECAPTCHA_SITE_KEY ?? '6LdMFXAUAAAAAB_UlEC3ioDMoEWycTTHiv4Zdavv';
+
+const CONTENT: Record<Lang, {
+  h2: string;
+  bajada: string;
+  beneficios: string[];
+  h3: string;
+  interesLabel: string;
+  interesOpciones: { value: string; label: string }[];
+  nombreLabel: string;
+  apellidoLabel: string;
+  empresaLabel: string;
+  cargoLabel: string;
+  emailLabel: string;
+  telefonoLabel: string;
+  mensajeLabel: string;
+  boton: string;
+  footer: string;
+  labels: { sending: string; send: string; success: string; errorGeneric: string; errorCaptcha: string; errorTooMany: string; errorUnavailable: string };
+}> = {
+  es: {
+    h2: 'Anunciá con nosotros',
+    bajada: 'Conectá tu marca con los profesionales y decisores de la industria de la madera y el mueble en toda Latinoamérica.',
+    beneficios: ['Audiencia especializada del sector', 'Presencia regional en toda Latinoamérica', 'Formatos gráficos, digitales y editoriales', 'Cobertura de ferias y eventos clave'],
+    h3: 'Contanos qué te interesa',
+    interesLabel: '¿Dónde querés anunciar?',
+    interesOpciones: [{ value: 'revista', label: 'Revista' }, { value: 'web', label: 'Solo web' }, { value: 'ambos', label: 'Ambos' }],
+    nombreLabel: 'Nombre *',
+    apellidoLabel: 'Apellido *',
+    empresaLabel: 'Empresa *',
+    cargoLabel: 'Cargo *',
+    emailLabel: 'Email *',
+    telefonoLabel: 'Teléfono *',
+    mensajeLabel: 'Contanos más (opcional)',
+    boton: 'Enviar consulta',
+    footer: 'Te vamos a contactar a la brevedad.',
+    labels: {
+      sending: 'Enviando…',
+      send: 'Enviar consulta',
+      success: '¡Listo! Te vamos a contactar a la brevedad.',
+      errorGeneric: 'No pudimos enviar tu consulta. Probá de nuevo.',
+      errorCaptcha: 'No pudimos verificar que sos una persona. Probá de nuevo.',
+      errorTooMany: 'Demasiados intentos. Probá de nuevo más tarde.',
+      errorUnavailable: 'El formulario no está disponible en este momento.',
+    },
+  },
+  en: {
+    h2: 'Advertise with us',
+    bajada: 'Connect your brand with professionals and decision-makers in the wood and furniture industry across Latin America.',
+    beneficios: ['Specialized industry audience', 'Regional reach across Latin America', 'Print, digital and editorial formats', 'Coverage of key fairs and events'],
+    h3: 'Tell us what you’re interested in',
+    interesLabel: 'Where would you like to advertise?',
+    interesOpciones: [{ value: 'revista', label: 'Magazine' }, { value: 'web', label: 'Web only' }, { value: 'ambos', label: 'Both' }],
+    nombreLabel: 'First name *',
+    apellidoLabel: 'Last name *',
+    empresaLabel: 'Company *',
+    cargoLabel: 'Job title *',
+    emailLabel: 'Email *',
+    telefonoLabel: 'Phone *',
+    mensajeLabel: 'Tell us more (optional)',
+    boton: 'Send inquiry',
+    footer: 'We’ll get back to you shortly.',
+    labels: {
+      sending: 'Sending…',
+      send: 'Send inquiry',
+      success: 'Done! We’ll get back to you shortly.',
+      errorGeneric: 'We couldn’t send your inquiry. Please try again.',
+      errorCaptcha: 'We couldn’t verify you’re not a robot. Please try again.',
+      errorTooMany: 'Too many attempts. Please try again later.',
+      errorUnavailable: 'The form isn’t available right now.',
+    },
+  },
+  br: {
+    h2: 'Anuncie com a gente',
+    bajada: 'Conecte sua marca com profissionais e tomadores de decisão da indústria da madeira e móveis em toda a América Latina.',
+    beneficios: ['Audiência especializada do setor', 'Presença regional em toda a América Latina', 'Formatos gráficos, digitais e editoriais', 'Cobertura de feiras e eventos importantes'],
+    h3: 'Conte-nos o que te interessa',
+    interesLabel: 'Onde você quer anunciar?',
+    interesOpciones: [{ value: 'revista', label: 'Revista' }, { value: 'web', label: 'Somente web' }, { value: 'ambos', label: 'Ambos' }],
+    nombreLabel: 'Nome *',
+    apellidoLabel: 'Sobrenome *',
+    empresaLabel: 'Empresa *',
+    cargoLabel: 'Cargo *',
+    emailLabel: 'E-mail *',
+    telefonoLabel: 'Telefone *',
+    mensajeLabel: 'Conte mais (opcional)',
+    boton: 'Enviar consulta',
+    footer: 'Entraremos em contato em breve.',
+    labels: {
+      sending: 'Enviando…',
+      send: 'Enviar consulta',
+      success: 'Pronto! Entraremos em contato em breve.',
+      errorGeneric: 'Não conseguimos enviar sua consulta. Tente novamente.',
+      errorCaptcha: 'Não conseguimos verificar que você não é um robô. Tente novamente.',
+      errorTooMany: 'Muitas tentativas. Tente novamente mais tarde.',
+      errorUnavailable: 'O formulário não está disponível no momento.',
+    },
+  },
+};
+
+const c = CONTENT[lang];
+const data = { lang, api: origin, siteKey: recaptchaSiteKey, labels: c.labels };
+---
+<section class="anu-section" id="anuncia-form">
+  <div class="anu-content">
+    <div class="anu-info">
+      <h2>{c.h2}</h2>
+      <p class="anu-bajada">{c.bajada}</p>
+      <ul class="anu-beneficios">
+        {c.beneficios.map((b) => <li>{b}</li>)}
+      </ul>
+    </div>
+
+    <div class="anu-form-wrapper">
+      <h3>{c.h3}</h3>
+      <form novalidate>
+        <div class="anu-field">
+          <span class="anu-field-label">{c.interesLabel}</span>
+          <div class="anu-interes-grupo" role="radiogroup" aria-label={c.interesLabel}>
+            {c.interesOpciones.map((o, i) => (
+              <label class="anu-interes-opcion">
+                <input type="radio" name="interes" value={o.value} checked={i === 2} />
+                <span>{o.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div class="anu-row">
+          <div class="anu-field">
+            <label for="anu-nombre">{c.nombreLabel}</label>
+            <input type="text" id="anu-nombre" name="nombre" required autocomplete="given-name" maxlength="255" />
+          </div>
+          <div class="anu-field">
+            <label for="anu-apellido">{c.apellidoLabel}</label>
+            <input type="text" id="anu-apellido" name="apellido" required autocomplete="family-name" maxlength="255" />
+          </div>
+        </div>
+        <div class="anu-row">
+          <div class="anu-field">
+            <label for="anu-empresa">{c.empresaLabel}</label>
+            <input type="text" id="anu-empresa" name="empresa" required autocomplete="organization" maxlength="255" />
+          </div>
+          <div class="anu-field">
+            <label for="anu-cargo">{c.cargoLabel}</label>
+            <input type="text" id="anu-cargo" name="cargo" required autocomplete="organization-title" maxlength="255" />
+          </div>
+        </div>
+        <div class="anu-row">
+          <div class="anu-field">
+            <label for="anu-email">{c.emailLabel}</label>
+            <input type="email" id="anu-email" name="email" required autocomplete="email" maxlength="255" />
+          </div>
+          <div class="anu-field">
+            <label for="anu-telefono">{c.telefonoLabel}</label>
+            <input type="tel" id="anu-telefono" name="telefono" required autocomplete="tel" maxlength="50" />
+          </div>
+        </div>
+        <div class="anu-field">
+          <label for="anu-mensaje">{c.mensajeLabel}</label>
+          <textarea id="anu-mensaje" name="mensaje" rows="3" maxlength="5000"></textarea>
+        </div>
+        <!-- Campo trampa para bots: las personas no lo ven ni lo completan -->
+        <div class="anu-trap" aria-hidden="true"><label>Nota<input type="text" name="nota" tabindex="-1" autocomplete="off" /></label></div>
+        <p class="anu-status" role="status" aria-live="polite"></p>
+        <div class="anu-recaptcha"></div>
+        <button type="submit" class="anu-submit">{c.boton}</button>
+        <p class="anu-footer">{c.footer}</p>
+      </form>
+    </div>
+  </div>
+
+  <script type="application/json" id="anu-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  <script>import '../scripts/anunciar.ts';</script>
+</section>
+
+<style>
+  /* A diferencia de SubscriptionSection (fondo claro, para lectores), esta va en el verde institucional
+     oscuro: es la franja comercial de la home, y necesita distinguirse de un vistazo de la de arriba, no
+     repetir la misma tarjeta clara. */
+  .anu-section { margin: 28px 0; padding: 24px 26px; background: var(--forest); border-radius: 14px; }
+  .anu-content { display: grid; gap: 20px; grid-template-columns: 1fr; align-items: center; }
+  @media (min-width: 800px) { .anu-content { grid-template-columns: 1fr 1fr; gap: 36px; } }
+
+  .anu-info h2 { font-family: var(--serif); font-weight: 600; font-size: 1.4rem; color: #fff; margin: 0 0 6px; }
+  .anu-bajada { color: #b9c9bb; font-size: 0.89rem; line-height: 1.4; margin: 0 0 10px; }
+  .anu-beneficios { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .anu-beneficios li { position: relative; padding-left: 22px; color: #e4ebe2; font-size: 0.85rem; }
+  .anu-beneficios li::before { content: '✓'; position: absolute; left: 0; color: var(--brand); font-weight: 700; }
+
+  .anu-form-wrapper { background: #fff; border-radius: 10px; padding: 16px 18px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18); }
+  .anu-form-wrapper h3 { font-family: var(--serif); font-weight: 600; font-size: 0.96rem; color: var(--ink); margin: 0 0 10px; text-align: center; }
+  .anu-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .anu-row { display: grid; grid-template-columns: 1fr; gap: 0 10px; }
+  @media (min-width: 420px) { .anu-row { grid-template-columns: 1fr 1fr; } }
+  .anu-field { margin-bottom: 8px; }
+  .anu-field label, .anu-field-label { display: block; margin-bottom: 3px; font-weight: 600; font-size: 0.76rem; color: var(--ink); }
+  .anu-field input, .anu-field textarea {
+    width: 100%; padding: 7px 9px; color: var(--ink); background: var(--paper); border: 1px solid #b9c3b3;
+    border-radius: 6px; font: inherit; font-weight: 400; font-size: 0.86rem; resize: vertical;
+  }
+  .anu-field textarea { min-height: 38px; }
+  .anu-field input:focus-visible, .anu-field textarea:focus-visible { outline: 3px solid var(--deep); outline-offset: 1px; border-color: var(--deep); background: #fff; }
+
+  .anu-interes-grupo { display: flex; gap: 5px; flex-wrap: wrap; }
+  .anu-interes-opcion {
+    display: flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid #b9c3b3; border-radius: 99px;
+    font-size: 0.76rem; font-weight: 600; color: var(--ink); cursor: pointer; background: var(--paper); margin: 0;
+  }
+  .anu-interes-opcion input { width: auto; margin: 0; accent-color: var(--deep); }
+  .anu-interes-opcion:has(input:checked) { background: var(--brand); border-color: var(--brand); color: var(--forest); }
+
+  .anu-status { min-height: 1.1em; margin: 4px 0 2px; font-weight: 600; font-size: 0.82rem; }
+  .anu-status.is-error { color: #b3261e; }
+  .anu-status.is-ok { color: var(--deep); }
+
+  .anu-submit {
+    width: 100%; margin-top: 2px; padding: 9px; background: var(--brand); color: var(--forest); border: none;
+    border-radius: var(--radius); font-weight: 700; font-size: 0.9rem; cursor: pointer;
+  }
+  .anu-submit:hover { background: var(--deep); color: #fff; }
+  .anu-submit[disabled] { opacity: 0.6; cursor: progress; }
+  .anu-footer { text-align: center; margin: 7px 0 0; font-size: 0.74rem; color: var(--ink-soft); }
+
+  @media (max-width: 640px) { .anu-section { padding: 20px 16px; } }
+</style>

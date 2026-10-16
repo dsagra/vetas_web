@@ -1,0 +1,45 @@
+---
+import { STRINGS, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  basePath: string;
+  page: number;
+  totalPages: number;
+  /** Parámetros a conservar en cada enlace, ya codificados (ej. "q=chile") */
+  params?: string;
+  /** Nombre del parámetro de página; "page" salvo que haya varias secciones paginadas en la misma URL */
+  paramName?: string;
+}
+const { lang, basePath, page, totalPages, params = '', paramName = 'page' } = Astro.props;
+const t = STRINGS[lang];
+
+const href = (p: number) => {
+  const qs = [params, p > 1 ? `${paramName}=${p}` : ''].filter(Boolean).join('&');
+  return qs ? `${basePath}?${qs}` : basePath;
+};
+
+// Primera, última y ventana de 2 páginas alrededor de la actual
+const pages: (number | '…')[] = [];
+for (let p = 1; p <= totalPages; p++) {
+  if (p === 1 || p === totalPages || Math.abs(p - page) <= 2) pages.push(p);
+  else if (pages[pages.length - 1] !== '…') pages.push('…');
+}
+---
+{totalPages > 1 && (
+  <nav class="pagination" aria-label={t.page}>
+    {page > 1 ? <a class="pg-step" rel="prev" href={href(page - 1)}>{t.prev}</a> : <span class="pg-step is-off">{t.prev}</span>}
+    <ol>
+      {pages.map((p) => (
+        <li>
+          {p === '…' ? (
+            <span class="pg-gap" aria-hidden="true">…</span>
+          ) : (
+            <a href={href(p)} aria-current={p === page ? 'page' : undefined} aria-label={`${t.page} ${p}`}>{p}</a>
+          )}
+        </li>
+      ))}
+    </ol>
+    {page < totalPages ? <a class="pg-step" rel="next" href={href(page + 1)}>{t.next}</a> : <span class="pg-step is-off">{t.next}</span>}
+  </nav>
+)}

@@ -1,0 +1,8 @@
+---
+import CompanyView from '../../components/CompanyView.astro';
+import { loadCompany } from '../../lib/pages';
+
+const result = await loadCompany(Astro, 'es');
+if (result instanceof Response) return result;
+---
+<CompanyView lang="es" result={result} />

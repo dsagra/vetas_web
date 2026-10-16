@@ -1,0 +1,414 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import CropModal from '../../components/CropModal.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Mis productos" canonicalPath="/anunciantes/productos" section="none" noindex chrome={false}>
+  <Fragment slot="head">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  </Fragment>
+
+  <AnunciantesTopbar activo="productos" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="productos-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Mis productos</h1>
+          <p class="anun-subtitle">Las fotos de producto que se ven en tu Página Web Dinámica de la revista y la guía.</p>
+        </div>
+        <a href="/anunciantes/panel" class="anun-btn-secundario">Volver a estadísticas</a>
+      </div>
+
+      <div class="anun-productos-toolbar">
+        <span class="anun-productos-contador" id="contador"></span>
+        <button type="button" id="btn-agregar" class="anun-btn-agregar">+ Agregar producto</button>
+      </div>
+
+      <section id="seccion-slider" hidden>
+        <h2 class="anun-productos-subtitulo">Portada (slider)</h2>
+        <p class="anun-perfil-intro">Estas fotos se muestran arriba de todo, en el slider de tu Página Web Dinámica — no en la grilla de productos.</p>
+        <div id="grid-slider" class="anun-productos-grid"></div>
+      </section>
+
+      <h2 class="anun-productos-subtitulo" id="titulo-productos" hidden>Productos</h2>
+      <div id="grid" class="anun-productos-grid"></div>
+      <p id="vacio" class="anun-vacio-productos" hidden>Todavía no cargaste ningún producto. Agregá el primero con el botón de arriba.</p>
+
+      <div class="anun-perfil-grupo" id="form-wrap" hidden>
+        <h2 id="form-titulo">Agregar producto</h2>
+        <form id="form-producto">
+          <input type="hidden" id="producto-id" />
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full anun-nota">
+              <label class="anun-checkbox-linea">
+                <input type="checkbox" id="slider" /> Esta foto es para la portada (slider), no un producto
+              </label>
+              <span class="anun-archivo-actual" id="slider-ayuda">Marcá esto ANTES de elegir la foto. Una foto de portada se muestra arriba de todo en tu Página Web Dinámica, en formato panorámico (16:9) — distinto de las fotos de producto, que son cuadradas y van en la grilla de más abajo. Si marcás esto después de elegir la foto, te la hacemos recortar de nuevo.</span>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="imagen">Foto <span id="imagen-obligatoria">*</span></label>
+              <input type="file" id="imagen" name="imagen" accept="image/jpeg,image/png,image/webp" />
+              <span class="anun-archivo-actual" id="imagen-actual"></span>
+              <img id="imagen-preview" class="anun-imagen-preview" hidden alt="Vista previa de la foto recortada" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="rubro">Rubro</label>
+              <select id="rubro" name="rubro"><option value="">Sin categorizar</option></select>
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="video">Video de YouTube (opcional)</label>
+              <input type="text" id="video" name="video" placeholder="https://youtube.com/watch?v=..." maxlength="300" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label class="anun-checkbox-linea">
+                <input type="checkbox" id="destacado" /> Destacar este producto
+              </label>
+              <span class="anun-archivo-actual" id="destacado-ayuda">Podés destacar hasta 3 productos. Aparecen primero en tu Página Web Dinámica.</span>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="descripcion">Descripción — Español (opcional)</label>
+              <textarea id="descripcion" name="descripcion" maxlength="1000"></textarea>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="descripcionEn">Descripción — Inglés (opcional)</label>
+              <textarea id="descripcionEn" name="descripcionEn" maxlength="1000"></textarea>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="descripcionBr">Descripción — Portugués (opcional)</label>
+              <textarea id="descripcionBr" name="descripcionBr" maxlength="1000"></textarea>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="catalogo">Catálogo en PDF (opcional)</label>
+              <input type="file" id="catalogo" name="catalogo" accept="application/pdf" />
+              <span class="anun-archivo-actual" id="catalogo-actual"></span>
+              <label id="quitar-catalogo-label" class="anun-checkbox-linea" hidden>
+                <input type="checkbox" id="quitarCatalogo" /> Quitar el catálogo actual
+              </label>
+            </div>
+          </div>
+          <div class="anun-perfil-acciones">
+            <button type="submit" id="btn-guardar-producto" class="anun-perfil-guardar">Guardar</button>
+            <button type="button" id="btn-cancelar" class="anun-btn-secundario">Cancelar</button>
+            <span id="msg" class="anun-perfil-msg" role="status"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar tus productos. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <CropModal titulo="Recortá tu foto" ayuda="Las fotos de producto se muestran cuadradas. Movés y agrandás la imagen para elegir qué parte se ve." />
+
+  <script>
+    import { abrirRecorte } from '../../lib/cropper-client';
+
+    interface Producto {
+      id: number;
+      imagen: string;
+      rubroId: number | null;
+      rubro: string | null;
+      descripcion: string;
+      descripcionEn: string;
+      descripcionBr: string;
+      video: string | null;
+      catalogo: string | null;
+      destacado: boolean;
+      slider: boolean;
+      orden: number;
+    }
+    interface Rubro { id: number; codigo: string; nombre: string; nivel: number }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    const pedir = async <T,>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data as T;
+    };
+
+    let productos: Producto[] = [];
+    let rubros: Rubro[] = [];
+    let editandoId: number | null = null;
+    const LIMITE = 40;
+    const AYUDA_SLIDER = 'Marcá esto ANTES de elegir la foto. Una foto de portada se muestra arriba de todo en tu Página Web Dinámica, en formato panorámico (16:9) — distinto de las fotos de producto, que son cuadradas y van en la grilla de más abajo. Si marcás esto después de elegir la foto, te la hacemos recortar de nuevo.';
+
+    // La foto que se termina subiendo: null hasta que el usuario recorta una nueva (o, si el navegador
+    // no tiene Cropper disponible, la foto original tal cual la eligió).
+    let imagenParaSubir: Blob | null = null;
+    let urlVistaPrevia: string | null = null;
+
+    function renderRubros() {
+      const sel = $('rubro') as HTMLSelectElement;
+      sel.innerHTML = '<option value="">Sin categorizar</option>' + rubros
+        .map((r) => `<option value="${r.id}">${'— '.repeat(r.nivel - 1)}${escapar(r.nombre)}</option>`)
+        .join('');
+    }
+
+    // El orden de cada grupo (slider / productos) es independiente del otro (ver moverProducto en el
+    // backend): "subir"/"bajar" solo se deshabilitan en la punta de SU PROPIO grupo, no de la lista
+    // combinada — por eso cada grupo se renderiza con su propio índice, nunca con el de `productos`.
+    const tarjeta = (p: Producto, esPrimero: boolean, esUltimo: boolean) => `
+      <div class="anun-producto-card">
+        <img class="anun-producto-img" src="${p.imagen}" alt="" loading="lazy" />
+        ${p.slider ? '<span class="anun-video-portada">Portada</span>' : p.destacado ? '<span class="anun-producto-destacado">★ Destacado</span>' : ''}
+        <div class="anun-producto-cuerpo">
+          <span class="anun-producto-rubro">${p.rubro ? escapar(p.rubro) : 'Sin categorizar'}</span>
+          <p class="anun-producto-desc">${p.descripcion ? escapar(p.descripcion) : '<em>Sin descripción</em>'}</p>
+          <div class="anun-producto-badges">
+            ${p.video ? '<span class="anun-producto-badge">Video</span>' : ''}
+            ${p.catalogo ? '<span class="anun-producto-badge">Catálogo</span>' : ''}
+          </div>
+        </div>
+        <div class="anun-producto-acciones">
+          <button type="button" data-accion="subir" data-id="${p.id}" ${esPrimero ? 'disabled' : ''}>↑</button>
+          <button type="button" data-accion="bajar" data-id="${p.id}" ${esUltimo ? 'disabled' : ''}>↓</button>
+          <button type="button" data-accion="editar" data-id="${p.id}">Editar</button>
+          <button type="button" data-accion="eliminar" data-id="${p.id}" class="eliminar">Eliminar</button>
+        </div>
+      </div>`;
+
+    function renderGrid() {
+      // "3 de 40" se confundía con "3 de un total de 40 que existen": el 40 es el tope que se puede
+      // cargar, no una cantidad real. Queda claro solo, sin mezclarlo con el conteo salvo cerca del límite.
+      const cantidad = productos.length === 1 ? '1 foto cargada' : `${productos.length} fotos cargadas`;
+      $('contador').textContent = productos.length >= LIMITE - 5 ? `${cantidad} (máximo ${LIMITE})` : cantidad;
+
+      const enSlider = productos.filter((p) => p.slider);
+      const normales = productos.filter((p) => !p.slider);
+
+      $('seccion-slider').hidden = enSlider.length === 0;
+      $('grid-slider').innerHTML = enSlider.map((p, i) => tarjeta(p, i === 0, i === enSlider.length - 1)).join('');
+
+      $('titulo-productos').hidden = normales.length === 0;
+      $('vacio').hidden = normales.length > 0;
+      $('grid').innerHTML = normales.map((p, i) => tarjeta(p, i === 0, i === normales.length - 1)).join('');
+    }
+
+    async function cargarTodo() {
+      const [prods, rubs] = await Promise.all([pedir<Producto[]>('/api/anunciantes/productos'), pedir<Rubro[]>('/api/anunciantes/rubros')]);
+      if (!prods) throw new Error('sin datos');
+      productos = prods;
+      rubros = rubs ?? [];
+      renderRubros();
+      renderGrid();
+      $('cargando').hidden = true;
+      $('productos-contenido').hidden = false;
+    }
+
+    function limpiarSeleccionDeImagen() {
+      imagenParaSubir = null;
+      if (urlVistaPrevia) URL.revokeObjectURL(urlVistaPrevia);
+      urlVistaPrevia = null;
+      const preview = $('imagen-preview') as HTMLImageElement;
+      preview.hidden = true;
+      preview.src = '';
+    }
+
+    function mostrarVistaPrevia(blob: Blob) {
+      if (urlVistaPrevia) URL.revokeObjectURL(urlVistaPrevia);
+      urlVistaPrevia = URL.createObjectURL(blob);
+      const preview = $('imagen-preview') as HTMLImageElement;
+      preview.src = urlVistaPrevia;
+      preview.hidden = false;
+    }
+
+    // Una foto de producto se muestra cuadrada (contain, nunca se recorta sola); una foto de portada va
+    // en el slider de la ficha, que es panorámico (16:9, object-fit:cover — si no se recorta bien acá,
+    // el navegador corta el resto solo, sin que el anunciante pueda elegir qué parte se pierde).
+    const opcionesDeRecorte = () =>
+      ($('slider') as HTMLInputElement).checked
+        ? { aspectRatio: 16 / 9, outputWidth: 1280, outputHeight: 720, ayuda: 'Las fotos de portada se muestran panorámicas (16:9). Movés y agrandás la imagen para elegir qué parte se ve.' }
+        : { aspectRatio: 1, outputWidth: 1200, outputHeight: 1200, ayuda: 'Las fotos de producto se muestran cuadradas. Movés y agrandás la imagen para elegir qué parte se ve.' };
+
+    const inputImagen = $('imagen') as HTMLInputElement;
+    inputImagen.addEventListener('change', () => {
+      const file = inputImagen.files?.[0];
+      if (!file) return;
+      abrirRecorte(
+        file,
+        opcionesDeRecorte(),
+        (blob) => {
+          imagenParaSubir = blob;
+          mostrarVistaPrevia(blob);
+        },
+        () => {
+          inputImagen.value = ''; // canceló el recorte: no se usa ninguna foto nueva
+        }
+      );
+    });
+
+    const checkboxSlider = $('slider') as HTMLInputElement;
+    checkboxSlider.addEventListener('change', () => {
+      const file = inputImagen.files?.[0];
+      if (file && imagenParaSubir) {
+        // Ya había una foto elegida y recortada: se recorta de nuevo con el formato correcto. El
+        // archivo original (inputImagen.files[0]) sigue disponible, no hace falta que lo elija de nuevo.
+        abrirRecorte(
+          file,
+          opcionesDeRecorte(),
+          (blob) => {
+            imagenParaSubir = blob;
+            mostrarVistaPrevia(blob);
+          },
+          () => {} // cancela el re-recorte: se queda con el recorte que ya tenía
+        );
+      }
+      // Está editando un producto existente y marcó "portada" sin subir una foto nueva: la foto que ya
+      // tiene está recortada cuadrada, no panorámica — el navegador la va a recortar solo, sin que elija
+      // qué parte se pierde. Se lo avisa en vez de forzar un recorte que no pidió.
+      $('slider-ayuda').textContent =
+        checkboxSlider.checked && editandoId && !imagenParaSubir
+          ? 'Esa foto ya está recortada cuadrada: subí una foto nueva para que se vea panorámica (16:9) en el slider de portada — si no, el navegador la recorta solo.'
+          : AYUDA_SLIDER;
+    });
+
+    function abrirFormulario(producto: Producto | null) {
+      editandoId = producto?.id ?? null;
+      $('form-titulo').textContent = producto ? 'Editar producto' : 'Agregar producto';
+      inputImagen.value = '';
+      limpiarSeleccionDeImagen();
+      $('imagen-obligatoria').hidden = !!producto;
+      $('imagen-actual').textContent = producto ? 'Dejá este campo vacío para mantener la foto actual.' : '';
+      const selectRubro = $('rubro') as HTMLSelectElement;
+      if (producto?.rubroId) {
+        // Un producto viejo puede tener un rubro que ya no está en la lista para elegir (dado de baja).
+        // Sin esto, el <select> no tiene esa opción y queda mostrando "Sin categorizar" en vez del rubro real.
+        if (!selectRubro.querySelector(`option[value="${producto.rubroId}"]`)) {
+          const opcion = document.createElement('option');
+          opcion.value = String(producto.rubroId);
+          opcion.textContent = producto.rubro ? `${producto.rubro} (dado de baja)` : `Rubro #${producto.rubroId}`;
+          selectRubro.appendChild(opcion);
+        }
+        selectRubro.value = String(producto.rubroId);
+      } else {
+        selectRubro.value = '';
+      }
+      ($('video') as HTMLInputElement).value = producto?.video ?? '';
+      ($('descripcion') as HTMLTextAreaElement).value = producto?.descripcion ?? '';
+      ($('descripcionEn') as HTMLTextAreaElement).value = producto?.descripcionEn ?? '';
+      ($('descripcionBr') as HTMLTextAreaElement).value = producto?.descripcionBr ?? '';
+      ($('destacado') as HTMLInputElement).checked = producto?.destacado ?? false;
+      ($('slider') as HTMLInputElement).checked = producto?.slider ?? false;
+      $('slider-ayuda').textContent = AYUDA_SLIDER;
+      ($('catalogo') as HTMLInputElement).value = '';
+      ($('quitarCatalogo') as HTMLInputElement).checked = false;
+      $('quitar-catalogo-label').hidden = !producto?.catalogo;
+      $('catalogo-actual').innerHTML = producto?.catalogo
+        ? `Ya tenés uno cargado: <a href="${producto.catalogo}" target="_blank" rel="noopener">verlo</a>. Subí otro para reemplazarlo.`
+        : '';
+      $('msg').textContent = '';
+      $('form-wrap').hidden = false;
+      $('form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cerrarFormulario() {
+      $('form-wrap').hidden = true;
+      editandoId = null;
+      limpiarSeleccionDeImagen();
+    }
+
+    $('btn-agregar').addEventListener('click', () => {
+      if (productos.length >= LIMITE) {
+        alert(`Llegaste al máximo de ${LIMITE} productos. Borrá alguno para poder agregar otro.`);
+        return;
+      }
+      abrirFormulario(null);
+    });
+    $('btn-cancelar').addEventListener('click', cerrarFormulario);
+
+    $('form-producto').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!editandoId && !imagenParaSubir) {
+        $('msg').textContent = 'Falta la foto del producto.';
+        $('msg').className = 'anun-perfil-msg error';
+        return;
+      }
+      const btn = $('btn-guardar-producto') as HTMLButtonElement;
+      btn.disabled = true;
+      $('msg').textContent = 'Guardando…';
+      $('msg').className = 'anun-perfil-msg';
+
+      const datos = new FormData();
+      if (imagenParaSubir) datos.set('imagen', imagenParaSubir, 'foto.jpg');
+      const catalogoFile = ($('catalogo') as HTMLInputElement).files?.[0] ?? null;
+      if (catalogoFile) datos.set('catalogo', catalogoFile);
+      datos.set('rubro', ($('rubro') as HTMLSelectElement).value);
+      datos.set('descripcion', ($('descripcion') as HTMLTextAreaElement).value);
+      datos.set('descripcionEn', ($('descripcionEn') as HTMLTextAreaElement).value);
+      datos.set('descripcionBr', ($('descripcionBr') as HTMLTextAreaElement).value);
+      datos.set('video', ($('video') as HTMLInputElement).value);
+      datos.set('destacado', ($('destacado') as HTMLInputElement).checked ? 'true' : 'false');
+      datos.set('slider', ($('slider') as HTMLInputElement).checked ? 'true' : 'false');
+      if (($('quitarCatalogo') as HTMLInputElement).checked) datos.set('quitarCatalogo', 'true');
+
+      try {
+        const url = editandoId ? `/api/anunciantes/productos/${editandoId}` : '/api/anunciantes/productos';
+        const res = await fetch(url, { method: 'POST', body: datos });
+        const json = await res.json();
+        if (!res.ok) {
+          $('msg').textContent = json.message || 'No se pudo guardar el producto.';
+          $('msg').className = 'anun-perfil-msg error';
+          return;
+        }
+        cerrarFormulario();
+        await cargarTodo();
+      } catch {
+        $('msg').textContent = 'No se pudo guardar. Probá de nuevo.';
+        $('msg').className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Un solo handler para los dos grids (slider y productos): las tarjetas son iguales en ambos,
+    // solo cambia de qué grupo salen.
+    const alHacerClickEnGrid = async (e: Event) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-accion]');
+      if (!btn) return;
+      const id = parseInt(btn.dataset.id as string, 10);
+      const accion = btn.dataset.accion;
+
+      if (accion === 'editar') {
+        const producto = productos.find((p) => p.id === id);
+        if (producto) abrirFormulario(producto);
+        return;
+      }
+      if (accion === 'eliminar') {
+        if (!confirm('¿Eliminar este producto? No se puede deshacer.')) return;
+        await fetch(`/api/anunciantes/productos/${id}/eliminar`, { method: 'POST' });
+        await cargarTodo();
+        return;
+      }
+      if (accion === 'subir' || accion === 'bajar') {
+        await fetch(`/api/anunciantes/productos/${id}/mover`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ direccion: accion === 'subir' ? 'arriba' : 'abajo' }),
+        });
+        await cargarTodo();
+      }
+    };
+    $('grid').addEventListener('click', alHacerClickEnGrid);
+    $('grid-slider').addEventListener('click', alHacerClickEnGrid);
+
+    (async () => {
+      const me = await pedir('/api/anunciantes/me');
+      if (!me) {
+        window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+      await cargarTodo();
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

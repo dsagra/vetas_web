@@ -101,7 +101,9 @@ if (root && dataEl) {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             nombre: fd.get('nombre'),
+            apellido: fd.get('apellido'),
             empresa: fd.get('empresa'),
+            cargo: fd.get('cargo'),
             email: fd.get('email'),
             telefono: fd.get('telefono'),
             mensaje: fd.get('mensaje'),

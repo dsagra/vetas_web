@@ -1,0 +1,7 @@
+---
+import HomeView from '../../components/HomeView.astro';
+import { loadHome } from '../../lib/pages';
+
+const result = await loadHome(Astro, 'en');
+---
+<HomeView lang="en" result={result} />

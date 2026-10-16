@@ -1,0 +1,8 @@
+---
+import NewsIndexView from '../../../components/NewsIndexView.astro';
+import { loadIndex } from '../../../lib/pages';
+
+const result = await loadIndex(Astro, 'en');
+if (result instanceof Response) return result;
+---
+<NewsIndexView lang="en" result={result} />

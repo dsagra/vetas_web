@@ -1,20 +1,9 @@
 import { Router } from 'express';
-import { getHome, getInfo } from '../controllers/home.controller';
+import { home } from '../controllers/home.controller';
 
 const router = Router();
 
-/**
- * @route   GET /api/home
- * @desc    Página principal de la API
- * @access  Public
- */
-router.get('/', getHome);
-
-/**
- * @route   GET /api/home/info
- * @desc    Información del sistema
- * @access  Public
- */
-router.get('/info', getInfo);
+/** GET /api/home?lang=es|en|br — todo lo que necesita la página de inicio, salvo los banners */
+router.get('/', home);
 
 export default router;

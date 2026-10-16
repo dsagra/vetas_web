@@ -137,6 +137,15 @@ if ($formulario{submit}) {
     $pais = $formulario{pais};
     $mensaje = $formulario{mensaje};
     $recaptcha_response = $formulario{'g-recaptcha-response'};
+
+    # Copia sin escapar, para el mail de notificación (más abajo $email etc. se pisan con el
+    # escapado de comillas para el INSERT, y acá ya no sirven tal cual).
+    $nombre_mail = $nombre;
+    $email_mail = $email;
+    $telefono_mail = $telefono;
+    $empresa_mail = $empresa;
+    $pais_mail = $pais;
+    $mensaje_mail = $mensaje;
     
     # Verificar reCAPTCHA
     # NOTA: Deshabilitado temporalmente - Configurar claves en producción
@@ -178,6 +187,28 @@ if ($formulario{submit}) {
         
         $stm = $dbh->prepare($sql);
         if ($stm->execute()) {
+            # Notificación por email. No corta el flujo si falla: la consulta ya quedó guardada en
+            # CONSULTA_WEB de todas formas, que es la fuente de verdad.
+            $email_mail =~ s/[\r\n]+//g;
+            $asunto_mail = "Nuevo mensaje de contacto - VETAS.com";
+            $asunto_mail = "New contact form message - VETAS.com" if ($idioma eq "en");
+            $asunto_mail = "Nova mensagem do formulário de contato - VETAS.com" if ($idioma eq "br");
+            if (open(MAIL, "|/usr/sbin/sendmail -t -oi")) {
+                print MAIL "To: dsagra\@gmail.com, info\@vetas.com\n";
+                print MAIL "From: VETAS Contacto <contacto\@vetas.com>\n";
+                print MAIL "Reply-To: $email_mail\n" if ($email_mail ne "");
+                print MAIL "Subject: $asunto_mail\n";
+                print MAIL "Content-Type: text/plain; charset=utf-8\n\n";
+                print MAIL "Nombre: $nombre_mail\n";
+                print MAIL "Email: $email_mail\n";
+                print MAIL "Telefono: $telefono_mail\n" if ($telefono_mail ne "");
+                print MAIL "Empresa: $empresa_mail\n" if ($empresa_mail ne "");
+                print MAIL "Pais: $pais_mail\n" if ($pais_mail ne "");
+                print MAIL "Idioma: $idioma\n";
+                print MAIL "\nMensaje:\n$mensaje_mail\n";
+                close(MAIL);
+            }
+
             $mensaje_resultado = qq(
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
                     <h5 class="alert-heading"><i class="fas fa-check-circle"></i> $exito_titulo</h5>

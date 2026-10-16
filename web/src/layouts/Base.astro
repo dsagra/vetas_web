@@ -1,0 +1,78 @@
+---
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/hanken-grotesk';
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import RegistroPopup from '../components/RegistroPopup.astro';
+import { STRINGS, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description?: string;
+  image?: string;
+  canonicalPath: string;
+  /** Rutas equivalentes en cada idioma, para selector de idioma y hreflang */
+  alternates?: Partial<Record<Lang, string>>;
+  type?: 'website' | 'article';
+  noindex?: boolean;
+  /** Emitir <link rel="alternate" hreflang>. Solo si las URLs de cada idioma son las finales. */
+  hreflang?: boolean;
+  /** Sección del menú que se marca como actual */
+  section?: 'home' | 'news' | 'fairs' | 'magazine' | 'furniture' | 'guia' | 'search' | 'none';
+  /** false = sin menú ni pie (nomenu=1, para incrustar la página en otro sitio) */
+  chrome?: boolean;
+}
+
+const { lang, title, description, image, canonicalPath, alternates, type = 'website', noindex, hreflang = true, section = 'news', chrome = true } = Astro.props;
+const t = STRINGS[lang];
+const site = 'https://www.vetas.com';
+const canonical = site + canonicalPath;
+const fullTitle = title.includes('VETAS') ? title : `${title} | VETAS`;
+---
+<!doctype html>
+<html lang={t.htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    {description && <meta name="description" content={description} />}
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {hreflang && alternates && Object.entries(alternates).map(([l, path]) => (
+      <link rel="alternate" hreflang={STRINGS[l as Lang].htmlLang} href={site + path} />
+    ))}
+    <meta property="og:site_name" content="VETAS" />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:url" content={canonical} />
+    {image && <meta property="og:image" content={image} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <link rel="icon" href="https://www.vetas.com/images/vetas.ico" />
+    <!-- Google Tag Manager (el mismo contenedor que usan las páginas CGI) -->
+    <script is:inline>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-5G4SPSS');</script>
+    <slot name="head" />
+  </head>
+  <body class:list={{ 'no-chrome': !chrome }}>
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5G4SPSS" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    <a class="skip" href="#contenido">{t.skip}</a>
+    {chrome && <Header lang={lang} alternates={alternates} section={section} />}
+    <main id="contenido">
+      <slot />
+    </main>
+    {chrome && <Footer lang={lang} />}
+    {chrome && <RegistroPopup lang={lang} />}
+    {import.meta.env.PROD && (
+      <script is:inline src="https://www.vetas.com/js/vetas-analytics.js" defer></script>
+      <script is:inline define:vars={{ lang }}>
+        window.addEventListener('DOMContentLoaded', function () {
+          if (!window.VetasAnalytics) return; // el script no cargó (bloqueado, offline, etc.): no rompe la página
+          VetasAnalytics.init({ language: lang, batchMode: true });
+          VetasAnalytics.observeBanners();
+        });
+      </script>
+    )}
+  </body>
+</html>

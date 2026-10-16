@@ -1,0 +1,118 @@
+---
+import { STRINGS, LANG_META, HOME_BASE, NEWS_BASE, FAIRS_BASE, MAGAZINE_BASE, GUIA_BASE, SEARCH_BASE, type Lang } from '../lib/i18n';
+import { getSiteConfig } from '../lib/api';
+import CuentaWidget from './CuentaWidget.astro';
+
+interface Props {
+  lang: Lang;
+  alternates?: Partial<Record<Lang, string>>;
+  section?: 'home' | 'news' | 'fairs' | 'magazine' | 'furniture' | 'guia' | 'search' | 'none';
+}
+const { lang, alternates, section = 'news' } = Astro.props;
+const t = STRINGS[lang];
+const cfg = await getSiteConfig();
+
+// El enlace a la revista depende de la edición vigente (tabla CONFIG).
+// Si la API no responde, se cae al inicio en lugar de romper el menú.
+const revistaHref = cfg.revista ? `${MAGAZINE_BASE[lang]}/${cfg.revista}` : HOME_BASE[lang];
+
+const nav = [
+  { label: t.navHome, href: HOME_BASE[lang], current: section === 'home' },
+  { label: t.navMagazine, href: revistaHref, current: section === 'magazine' },
+  { label: t.navGuide, href: GUIA_BASE[lang], current: section === 'guia' },
+  { label: t.navNews, href: NEWS_BASE[lang], current: section === 'news' },
+  { label: t.navFairs, href: FAIRS_BASE[lang], current: section === 'fairs' },
+];
+
+const flag = (code: string) => `https://www.vetas.com/flags/4x3/${code}.svg`;
+const langs = (['es', 'en', 'br'] as Lang[]).filter((l) => l !== lang);
+---
+<header class="topbar" id="topbar">
+  <a class="topbar-brand" href={HOME_BASE[lang]}>
+    <img src="https://www.vetas.com/images/vetaslogo.png" alt="VETAS" width="200" height="61" />
+  </a>
+
+  <button class="topbar-toggler" type="button" aria-expanded="false" aria-controls="topbar-menu" aria-label="Menu">
+    <span class="topbar-toggler-icon"></span>
+  </button>
+
+  <nav class="topbar-collapse" id="topbar-menu" aria-label="Principal">
+    <ul class="topbar-nav">
+      {nav.map((item) => (
+        <li class:list={['topbar-item', { 'is-active': item.current }]}>
+          <a class="topbar-link" href={item.href} aria-current={item.current ? 'page' : undefined}><b>{item.label}</b></a>
+        </li>
+      ))}
+      <li class="topbar-item topbar-search-item">
+        <form class="topbar-search" action={SEARCH_BASE[lang]} method="get" role="search">
+          <input type="search" name="q" placeholder={t.search.placeholder} aria-label={t.search.navLabel} maxlength="80" autocomplete="off" />
+          <button type="submit" aria-label={t.search.button}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+              <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
+            </svg>
+          </button>
+        </form>
+      </li>
+      <li class="topbar-sep" aria-hidden="true"></li>
+      <li class="topbar-item topbar-item-utility">
+        <a class="topbar-link topbar-advertiser" href="/anunciantes/ingresar">{t.home.advertiserLogin}</a>
+      </li>
+      <li class="topbar-item topbar-item-utility topbar-dropdown">
+        <CuentaWidget lang={lang} />
+      </li>
+      <li class="topbar-item topbar-item-utility topbar-dropdown">
+        <button class="topbar-link topbar-toggle" type="button" aria-haspopup="true" aria-expanded="false" id="lang-toggle">
+          <img class="flag" src={flag(LANG_META[lang].flag)} alt="" width="21" height="16" />
+          <b>{LANG_META[lang].name}</b>
+        </button>
+        <div class="topbar-menu" aria-labelledby="lang-toggle">
+          {langs.map((l) => (
+            <a class="topbar-dropitem" href={alternates?.[l] ?? HOME_BASE[l]} hreflang={STRINGS[l].htmlLang}>
+              <img class="flag" src={flag(LANG_META[l].flag)} alt="" width="21" height="16" /> {LANG_META[l].name}
+            </a>
+          ))}
+        </div>
+      </li>
+    </ul>
+  </nav>
+</header>
+
+<script>
+  const bar = document.getElementById('topbar');
+  const toggler = bar?.querySelector<HTMLButtonElement>('.topbar-toggler');
+  const collapse = bar?.querySelector<HTMLElement>('.topbar-collapse');
+
+  toggler?.addEventListener('click', () => {
+    const open = toggler.getAttribute('aria-expanded') !== 'true';
+    toggler.setAttribute('aria-expanded', String(open));
+    collapse?.classList.toggle('is-open', open);
+  });
+
+  // Dropdowns genéricos del header (idioma, cuenta): cada botón .topbar-toggle controla el .topbar-menu
+  // que le sigue como hermano. Solo uno abierto a la vez.
+  const toggles = Array.from(bar?.querySelectorAll<HTMLButtonElement>('.topbar-toggle') ?? []);
+  const cerrarTodos = () => {
+    toggles.forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    bar?.querySelectorAll('.topbar-menu').forEach((m) => m.classList.remove('is-open'));
+  };
+  toggles.forEach((btn) => {
+    const menu = btn.nextElementSibling as HTMLElement | null;
+    if (!menu?.classList.contains('topbar-menu')) return;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      cerrarTodos();
+      btn.setAttribute('aria-expanded', String(open));
+      menu.classList.toggle('is-open', open);
+    });
+  });
+  document.addEventListener('click', cerrarTodos);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') cerrarTodos();
+  });
+
+  // Barra más compacta al hacer scroll, igual que en las páginas CGI
+  const onScroll = () => bar?.classList.toggle('scrolled', window.scrollY > 50);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+</script>

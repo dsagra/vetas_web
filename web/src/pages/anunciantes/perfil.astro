@@ -1,0 +1,281 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import CropModal from '../../components/CropModal.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Mis datos" canonicalPath="/anunciantes/perfil" section="none" noindex chrome={false}>
+  <Fragment slot="head">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  </Fragment>
+
+  <AnunciantesTopbar activo="perfil" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="perfil-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Mis datos</h1>
+          <p class="anun-subtitle">Así aparece tu empresa en la revista y en la guía. Los cambios se ven reflejados al instante.</p>
+        </div>
+        <a href="/anunciantes/panel" class="anun-btn-secundario">Volver a estadísticas</a>
+      </div>
+
+      <div class="anun-perfil-grupo">
+        <h2>Logo de la empresa</h2>
+        <p class="anun-perfil-intro">Se recorta a 174×50 px automáticamente. Se actualiza al instante en tu Página Web Dinámica.</p>
+        <div class="anun-logo-actual">
+          <img id="logo-preview" alt="Logo actual" />
+        </div>
+        <div class="anun-perfil-campo">
+          <label for="logo-input">Cambiar logo</label>
+          <input type="file" id="logo-input" accept="image/jpeg,image/png,image/webp" />
+        </div>
+        <p id="logo-msg" class="anun-perfil-msg" role="status"></p>
+      </div>
+
+      <form id="form-perfil">
+        <div class="anun-perfil-grupo">
+          <h2>Datos generales</h2>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="EMPRESA">Nombre de la empresa *</label>
+              <input type="text" id="EMPRESA" name="EMPRESA" required maxlength="150" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="PAIS">País</label>
+              <input type="text" id="PAIS" name="PAIS" maxlength="100" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="PROV">Provincia / Estado</label>
+              <input type="text" id="PROV" name="PROV" maxlength="100" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="CIUDAD">Ciudad</label>
+              <input type="text" id="CIUDAD" name="CIUDAD" maxlength="100" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="CPOSTAL">Código postal</label>
+              <input type="text" id="CPOSTAL" name="CPOSTAL" maxlength="20" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="DIRE">Dirección</label>
+              <input type="text" id="DIRE" name="DIRE" maxlength="200" />
+            </div>
+          </div>
+        </div>
+
+        <div class="anun-perfil-grupo">
+          <h2>Contacto</h2>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="EMAIL">Email *</label>
+              <input type="email" id="EMAIL" name="EMAIL" required maxlength="50" />
+              <span class="anun-archivo-actual">Es el email con el que ingresás al panel y donde te llegan los mensajes del formulario de tu Página Web Dinámica. Si lo cambiás, la próxima vez ingresá con el nuevo.</span>
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="TEL">Teléfono</label>
+              <input type="text" id="TEL" name="TEL" maxlength="50" placeholder="[54]11-1234-5678" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="WHATSAPP">WhatsApp</label>
+              <input type="text" id="WHATSAPP" name="WHATSAPP" maxlength="30" placeholder="5491112345678" />
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="SITE">Sitio web</label>
+              <input type="text" id="SITE" name="SITE" maxlength="200" placeholder="www.tuempresa.com" />
+            </div>
+          </div>
+        </div>
+
+        <div class="anun-perfil-grupo">
+          <h2>Redes sociales</h2>
+          <p class="anun-perfil-intro">Podés poner tu usuario (@tuempresa) o el link completo.</p>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo">
+              <label for="FACEBOOK">Facebook</label>
+              <input type="text" id="FACEBOOK" name="FACEBOOK" maxlength="150" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="INSTAGRAM">Instagram</label>
+              <input type="text" id="INSTAGRAM" name="INSTAGRAM" maxlength="150" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="LINKEDIN">LinkedIn</label>
+              <input type="text" id="LINKEDIN" name="LINKEDIN" maxlength="150" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="TIKTOK">TikTok</label>
+              <input type="text" id="TIKTOK" name="TIKTOK" maxlength="150" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="YOUTUBE">YouTube</label>
+              <input type="text" id="YOUTUBE" name="YOUTUBE" maxlength="150" />
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="TWITTER">X / Twitter</label>
+              <input type="text" id="TWITTER" name="TWITTER" maxlength="150" />
+            </div>
+          </div>
+        </div>
+
+        <div class="anun-perfil-grupo">
+          <h2>Descripción de la empresa</h2>
+          <p class="anun-perfil-intro">
+            Se muestra en tu Página Web Dinámica, tal cual la escribas acá. Cada idioma es independiente — no se traduce
+            solo — así que completá el inglés y el portugués solo si querés que tu Página Web Dinámica se vea también en
+            esos idiomas. Si los dejás vacíos, en esos idiomas se sigue mostrando la descripción en español.
+          </p>
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="DESCRIPT">Descripción (Español)</label>
+              <textarea id="DESCRIPT" name="DESCRIPT" maxlength="4000"></textarea>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="DESCRIPT_EN">Descripción (Inglés)</label>
+              <textarea id="DESCRIPT_EN" name="DESCRIPT_EN" maxlength="4000"></textarea>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="DESCRIPT_BR">Descripción (Portugués)</label>
+              <textarea id="DESCRIPT_BR" name="DESCRIPT_BR" maxlength="4000"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="anun-perfil-acciones">
+          <button type="submit" id="btn-guardar" class="anun-perfil-guardar">Guardar cambios</button>
+          <span id="msg" class="anun-perfil-msg" role="status"></span>
+        </div>
+      </form>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar tus datos. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <CropModal titulo="Recortá tu logo" ayuda="El logo se muestra en un recuadro fijo de 174×50 px (ancho × alto)." />
+
+  <script>
+    import { abrirRecorte } from '../../lib/cropper-client';
+
+    const CAMPOS = ['EMPRESA', 'EMAIL', 'PAIS', 'PROV', 'CIUDAD', 'CPOSTAL', 'DIRE', 'TEL', 'WHATSAPP', 'SITE',
+      'FACEBOOK', 'INSTAGRAM', 'LINKEDIN', 'TIKTOK', 'YOUTUBE', 'TWITTER', 'DESCRIPT', 'DESCRIPT_EN', 'DESCRIPT_BR'];
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const form = $('form-perfil') as HTMLFormElement;
+    const msg = $('msg');
+    const btn = $('btn-guardar') as HTMLButtonElement;
+
+    const pedir = async <T,>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data as T;
+    };
+
+    let clienteId: number | null = null;
+
+    (async () => {
+      const me = await pedir<{ id: number; empresa: string }>('/api/anunciantes/me');
+      if (!me) {
+        window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+      clienteId = me.id;
+      ($('logo-preview') as HTMLImageElement).src = `https://www.vetas.com/clientes/logos/${clienteId}.jpg`;
+
+      const perfil = await pedir<Record<string, string | null>>('/api/anunciantes/perfil');
+      if (!perfil) {
+        $('cargando').hidden = true;
+        $('error').hidden = false;
+        return;
+      }
+
+      for (const campo of CAMPOS) {
+        const el = document.getElementById(campo) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (el) el.value = perfil[campo] ?? '';
+      }
+
+      $('cargando').hidden = true;
+      $('perfil-contenido').hidden = false;
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      msg.textContent = 'Guardando…';
+      msg.className = 'anun-perfil-msg';
+
+      const datos: Record<string, string> = {};
+      for (const campo of CAMPOS) {
+        const el = document.getElementById(campo) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (el) datos[campo] = el.value;
+      }
+
+      try {
+        const res = await fetch('/api/anunciantes/perfil', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datos),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          msg.textContent = json.message || 'No se pudieron guardar los cambios.';
+          msg.className = 'anun-perfil-msg error';
+          return;
+        }
+        msg.textContent = 'Cambios guardados.';
+        msg.className = 'anun-perfil-msg ok';
+      } catch {
+        msg.textContent = 'No se pudieron guardar los cambios. Probá de nuevo.';
+        msg.className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const inputLogo = $('logo-input') as HTMLInputElement;
+    const logoMsg = $('logo-msg');
+    inputLogo.addEventListener('change', () => {
+      const file = inputLogo.files?.[0];
+      if (!file) return;
+      abrirRecorte(
+        file,
+        { aspectRatio: 174 / 50, outputWidth: 174, outputHeight: 50 },
+        async (blob) => {
+          logoMsg.textContent = 'Subiendo…';
+          logoMsg.className = 'anun-perfil-msg';
+          try {
+            const datos = new FormData();
+            datos.set('logo', blob, 'logo.jpg');
+            const res = await fetch('/api/anunciantes/logo', { method: 'POST', body: datos });
+            const json = await res.json();
+            if (!res.ok) {
+              logoMsg.textContent = json.message || 'No se pudo actualizar el logo.';
+              logoMsg.className = 'anun-perfil-msg error';
+              return;
+            }
+            logoMsg.textContent = 'Logo actualizado.';
+            logoMsg.className = 'anun-perfil-msg ok';
+            // El archivo cambió pero la URL es siempre la misma: sin el parámetro extra, el navegador
+            // podría seguir mostrando la copia vieja que ya tenía en caché.
+            ($('logo-preview') as HTMLImageElement).src = `https://www.vetas.com/clientes/logos/${clienteId}.jpg?t=${Date.now()}`;
+          } catch {
+            logoMsg.textContent = 'No se pudo actualizar el logo. Probá de nuevo.';
+            logoMsg.className = 'anun-perfil-msg error';
+          } finally {
+            inputLogo.value = '';
+          }
+        },
+        () => {
+          inputLogo.value = '';
+        }
+      );
+    });
+  </script>
+</Base>

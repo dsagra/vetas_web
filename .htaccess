@@ -24,6 +24,13 @@ RewriteEngine On
 
 RewriteBase /
 
+# Bot de octubre 2026: ~18.000 sesiones (63 % del tráfico de 14 días, pico del 3/10) con exactamente este
+# navegador (Chrome 145 sobre Mac) y casi sin navegar más de una página. Se corta acá, antes que cualquier
+# otra regla, para que ni siquiera cargue el sitio (así tampoco llega a Google Analytics). Para quitar el
+# bloqueo, comentar las dos líneas. Ver /vetas-admin/trafico para revisar si apareció otro patrón parecido.
+RewriteCond %{HTTP_USER_AGENT} "Macintosh; Intel Mac OS X 10_15_7\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/145\.0\.0\.0 Safari"
+RewriteRule .* - [F,L]
+
 # Regla para manejar subdominios (ej: alpe.vetas.com -> subdominios.cgi?url=alpe)
 # Captura cualquier subdominio que NO sea www
 RewriteCond %{HTTP_HOST} ^(?!www\.)([^.]+)\.vetas\.com$ [NC]
@@ -31,6 +38,10 @@ RewriteRule ^(.*)$ https://www.vetas.com/subdominios.cgi?url=%1 [R=301,L,QSA]
 
 # Regla para URLs con formato /c/subdominio
 RewriteRule ^c/(.+)$ subdominios.cgi?url=$1 [L,QSA]
+
+# vetas.com.ar (con o sin www) -> vetas.com, mismo sitio
+RewriteCond %{HTTP_HOST} ^(www\.)?vetas\.com\.ar$ [NC]
+RewriteRule ^(.*)$ https://www.vetas.com/$1 [R=301,L,QSA]
 
 # Forzar HTTPS
 RewriteCond %{SERVER_PORT} 80
@@ -40,6 +51,88 @@ RewriteRule ^(.*)$ https://www.vetas.com/$1 [R=301,L]
 RewriteCond %{HTTP_HOST} ^expovetas\.com$ [OR]
 RewriteCond %{HTTP_HOST} ^www\.expovetas\.com$
 RewriteRule ^/?$ "https://www.vetas.com/expovetasdigital/index.cgi" [R=301,L]
+
+# ---------------------------------------------------------------
+# Frontend Astro (Node App montada en /web). La URL pública no cambia:
+# Apache reescribe internamente hacia /web/... y Passenger atiende.
+# Para volver al CGI de una sección, comentar su regla.
+# ---------------------------------------------------------------
+# Sitemap generado en el momento (noticias, ediciones, ferias). Tiene prioridad sobre un sitemap.xml estático.
+RewriteRule ^sitemap\.xml$ /web/sitemap.xml [L]
+
+# Noticias (es / en / br)
+RewriteRule ^(noticias|en/news|br/noticias)(/.*)?$ /web/$1$2 [L]
+
+# Ferias (es / en / br)
+RewriteRule ^(ferias|en/fairs|br/feiras)(/.*)?$ /web/$1$2 [L]
+
+# Empresas (es / en / br): páginas nuevas de los clientes
+RewriteRule ^(empresas|en/companies|br/empresas)(/.*)?$ /web/$1$2 [L]
+
+# Revista digital (es / en / br). No se usa /revista porque ya es la carpeta con los archivos de las ediciones.
+RewriteRule ^(revista-digital|en/digital-magazine|br/revista-digital)(/.*)?$ /web/$1$2 [L]
+
+# Guía Internacional (es / en / br). No se usa /guia: esa carpeta ya existe (alta de empresas, guia/*.cgi)
+# y debe seguir intacta; por eso la guía nueva vive en /directorio.
+RewriteRule ^(directorio|en/directory|br/diretorio)(/.*)?$ /web/$1$2 [L]
+
+# Buscador global (es / en / br)
+RewriteRule ^(buscar|en/search|br/pesquisar)(/.*)?$ /web/$1$2 [L]
+
+# Ediciones anteriores de la revista (es / en / br)
+RewriteRule ^(revistas-anteriores|en/previous-issues|br/edicoes-anteriores)(/.*)?$ /web/$1$2 [L]
+
+# Quiénes somos (es / en / br)
+RewriteRule ^(quienes-somos|en/about-us|br/quem-somos)(/.*)?$ /web/$1$2 [L]
+
+# Contacto (es / en / br)
+RewriteRule ^(contacto|en/contact|br/contato)(/.*)?$ /web/$1$2 [L]
+
+# Baja del newsletter (es / en / br). La query (?token=...) la conserva Apache solo (no hace falta QSA:
+# no es parte de la ruta que reescribe esta regla).
+RewriteRule ^(baja|en/unsubscribe|br/cancelar)(/.*)?$ /web/$1$2 [L]
+
+# Panel de anunciantes (solo español: herramienta interna para clientes, no una sección pública del sitio)
+RewriteRule ^(anunciantes)(/.*)?$ /web/$1$2 [L]
+
+# Panel del administrador general (solo español, acceso con ADMIN_API_KEY)
+RewriteRule ^(vetas-admin)(/.*)?$ /web/$1$2 [L]
+
+# Enlaces viejos -> URL nueva (la app redirige 301 y conserva NEWS/FACE/o/s y la búsqueda)
+RewriteRule ^noticias\.cgi$ /web/legacy/noticia [L,QSA]
+RewriteRule ^listadonoticias\.cgi$ /web/legacy/listado [L,QSA]
+RewriteRule ^ferias\.cgi$ /web/legacy/ferias [L,QSA]
+RewriteRule ^maga\.cgi$ /web/legacy/revista [L,QSA]
+RewriteRule ^guia\.cgi$ /web/legacy/guia [L,QSA]
+RewriteRule ^guiaresultados\.cgi$ /web/legacy/guiaresultados [L,QSA]
+RewriteRule ^search\.cgi$ /web/legacy/search [L,QSA]
+RewriteRule ^revistasanteriores\.cgi$ /web/legacy/revistasanteriores [L,QSA]
+RewriteRule ^contacto\.cgi$ /web/legacy/contacto [L,QSA]
+
+# empresa.cgi -> ficha nueva. NO ACTIVAR hasta verificar que las visitas y clics se cuentan bien (ver
+# ops/empresas/README.md). Cuando se active, ningún enlace viejo (revistas, banners, newsletters) deja de contar:
+# la redirección conserva c, p, inf y utm_*.
+RewriteRule ^empresa\.cgi$ /web/legacy/empresa [L,QSA]
+
+# ---------------------------------------------------------------
+# Página de inicio (antes index.cgi). Trae el motor de banners nuevo (rotación sin condición de
+# carrera, sin el reseteo de EXPO, con tracking de clics de verdad) además de todo el resto de la home.
+# NO ACTIVAR hasta:
+#   1) confirmar en producción que /api/banners y /api/home devuelven datos reales (no solo el mock),
+#   2) mirar la home nueva al lado de la vieja unos días (rotación de banners, revista/guía destacada,
+#      productos, noticias, ferias, videos, avisos) y
+#   3) confirmar que las estadísticas de BANNERS_CLICKS/BANNERS_EXPO en CONTA_CLIENTES siguen subiendo.
+# Mientras tanto, "/" y "en/home"/"br/inicio" no están enrutados y el sitio sigue sirviendo index.cgi.
+#
+RewriteRule ^$ /web/ [L]
+RewriteRule ^(en/home|br/inicio)(/.*)?$ /web/$1$2 [L]
+RewriteRule ^index\.cgi$ /web/legacy/inicio [L,QSA]
+
+# Esquema todavía más viejo, con el idioma en la ruta en vez de en "?i="
+RewriteRule ^sp/index\.cgi$ https://www.vetas.com/ [R=301,L]
+RewriteRule ^en/index\.cgi$ https://www.vetas.com/en/home [R=301,L]
+RewriteRule ^br/index\.cgi$ https://www.vetas.com/br/inicio [R=301,L]
+
 
 <Files 403.shtml>
 order allow,deny

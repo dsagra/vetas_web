@@ -1,0 +1,173 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Mis rubros" canonicalPath="/anunciantes/rubros" section="none" noindex chrome={false}>
+  <AnunciantesTopbar activo="rubros" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="rubros-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Mis rubros</h1>
+          <p class="anun-subtitle">En qué categorías de la Guía Internacional de Proveedores aparece tu empresa.</p>
+        </div>
+        <a href="/anunciantes/panel" class="anun-btn-secundario">Volver a estadísticas</a>
+      </div>
+
+      <div class="anun-perfil-grupo">
+        <p class="anun-perfil-intro">
+          Tildá los productos puntuales que comercializás, dentro de cada familia y subcategoría —
+          podés elegir tantos como quieras. Las familias y subcategorías son solo para ubicarte en el
+          árbol, no se tildan directamente.
+        </p>
+        <input type="search" id="filtro" class="anun-rubros-filtro" placeholder="Buscar un rubro…" />
+        <p id="sin-resultados" class="anun-perfil-intro" hidden>No encontramos ningún rubro con ese texto.</p>
+        <div id="lista" class="anun-rubros-lista"></div>
+      </div>
+
+      <div class="anun-perfil-acciones">
+        <button type="button" id="btn-guardar" class="anun-perfil-guardar">Guardar cambios</button>
+        <span id="msg" class="anun-perfil-msg" role="status"></span>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar tus rubros. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <script>
+    interface Rubro {
+      id: number;
+      codigo: string;
+      nombre: string;
+      nivel: number;
+    }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    const pedir = async <T,>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data as T;
+    };
+
+    let arbol: Rubro[] = [];
+    const lista = $('lista');
+    const filtro = $('filtro') as HTMLInputElement;
+    const sinResultados = $('sin-resultados');
+    const msg = $('msg');
+    const btn = $('btn-guardar') as HTMLButtonElement;
+
+    // Solo nivel 3 (producto puntual) se puede tildar: familia y subcategoría se muestran nada más que
+    // como encabezado, para ubicarse en el árbol (mismo criterio que valida el backend al guardar).
+    function renderLista() {
+      lista.innerHTML = arbol
+        .map((r) =>
+          r.nivel === 3
+            ? `
+        <label class="anun-rubro-item anun-rubro-nivel-${r.nivel}" data-codigo="${escapar(r.codigo)}" data-nombre="${escapar(r.nombre.toLowerCase())}">
+          <input type="checkbox" value="${r.id}" />
+          <span>${escapar(r.nombre)}</span>
+        </label>`
+            : `
+        <div class="anun-rubro-item anun-rubro-nivel-${r.nivel} anun-rubro-encabezado" data-codigo="${escapar(r.codigo)}" data-nombre="${escapar(r.nombre.toLowerCase())}">
+          <span>${escapar(r.nombre)}</span>
+        </div>`
+        )
+        .join('');
+    }
+
+    // "01.100" es padre de "01.101"/"01.102" (mismo prefijo hasta el nivel 2), "01.000" es padre de todo
+    // lo que empieza con "01." — con esto, al filtrar, una familia/subcategoría se sigue viendo si alguno
+    // de sus hijos matchea, aunque su propio nombre no tenga el texto buscado. Un producto puntual (nivel
+    // 3, p. ej. "01.101") nunca es ancestro de nada — si no se corta acá, dos hermanos del mismo padre
+    // ("01.101" y "01.102") comparten el mismo prefijo de 5 caracteres y terminan "ancestrándose" entre sí.
+    const esAncestroDe = (codigoPadre: string, codigoHijo: string): boolean => {
+      if (codigoPadre.endsWith('.000')) return codigoHijo.startsWith(`${codigoPadre.slice(0, 2)}.`);
+      if (codigoPadre.endsWith('00')) return codigoHijo.startsWith(codigoPadre.slice(0, 5));
+      return false; // nivel 3 (producto puntual): no tiene descendientes
+    };
+
+    function aplicarFiltro() {
+      const texto = filtro.value.trim().toLowerCase();
+      const items = Array.from(lista.querySelectorAll<HTMLLabelElement>('.anun-rubro-item'));
+      if (!texto) {
+        items.forEach((el) => (el.hidden = false));
+        sinResultados.hidden = true;
+        return;
+      }
+      const codigosQueMatchean = items.filter((el) => (el.dataset.nombre || '').includes(texto)).map((el) => el.dataset.codigo || '');
+      let visibles = 0;
+      items.forEach((el) => {
+        const codigo = el.dataset.codigo || '';
+        const propio = (el.dataset.nombre || '').includes(texto);
+        const tieneHijoQueMatchea = codigosQueMatchean.some((c) => c !== codigo && esAncestroDe(codigo, c));
+        const visible = propio || tieneHijoQueMatchea;
+        el.hidden = !visible;
+        if (visible) visibles++;
+      });
+      sinResultados.hidden = visibles > 0;
+    }
+    filtro.addEventListener('input', aplicarFiltro);
+
+    (async () => {
+      const me = await pedir('/api/anunciantes/me');
+      if (!me) {
+        window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+
+      const datos = await pedir<{ arbol: Rubro[]; seleccionados: number[] }>('/api/anunciantes/rubros-guia');
+      if (!datos) {
+        $('cargando').hidden = true;
+        $('error').hidden = false;
+        return;
+      }
+      arbol = datos.arbol;
+      renderLista();
+      const seleccionados = new Set(datos.seleccionados);
+      lista.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => {
+        cb.checked = seleccionados.has(Number(cb.value));
+      });
+
+      $('cargando').hidden = true;
+      $('rubros-contenido').hidden = false;
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+
+    btn.addEventListener('click', async () => {
+      const elegidos = Array.from(lista.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked')).map((cb) => Number(cb.value));
+      btn.disabled = true;
+      msg.textContent = 'Guardando…';
+      msg.className = 'anun-perfil-msg';
+      try {
+        const res = await fetch('/api/anunciantes/rubros-guia', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rubros: elegidos }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          msg.textContent = json.message || 'No se pudieron guardar los rubros.';
+          msg.className = 'anun-perfil-msg error';
+          return;
+        }
+        msg.textContent = 'Cambios guardados.';
+        msg.className = 'anun-perfil-msg ok';
+      } catch {
+        msg.textContent = 'No se pudieron guardar los rubros. Probá de nuevo.';
+        msg.className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</Base>

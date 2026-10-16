@@ -1,0 +1,8 @@
+---
+import GuiaCategoriaView from '../../../components/GuiaCategoriaView.astro';
+import { loadGuiaCategoria } from '../../../lib/pages';
+
+const result = await loadGuiaCategoria(Astro, 'en');
+if (result instanceof Response) return result;
+---
+<GuiaCategoriaView lang="en" result={result} />

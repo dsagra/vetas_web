@@ -1,0 +1,85 @@
+/* ---------- Guía Internacional ---------- */
+.gu-hero { padding: 40px 0 8px; }
+.gu-title { font-family: var(--serif); font-weight: 600; font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 10px; }
+.gu-subtitle { margin: 0 0 24px; color: var(--ink-soft); max-width: 60ch; }
+
+/* Buscador: funciona sin JavaScript (formulario GET normal) */
+.gu-search { display: flex; flex-wrap: wrap; gap: 10px; max-width: 640px; margin-bottom: 8px; }
+.gu-search input {
+  flex: 1 1 260px; min-width: 0; height: 48px; padding: 0 16px; background: #fff; color: var(--ink);
+  border: 1px solid #b9c3b3; border-radius: var(--radius); font: inherit; font-size: 1rem;
+}
+.gu-search input:focus-visible { outline: 3px solid var(--deep); outline-offset: 1px; border-color: var(--deep); }
+.gu-search button {
+  height: 48px; padding: 0 24px; background: var(--forest); color: #fff; border: 0;
+  border-radius: var(--radius); font: inherit; font-weight: 700; cursor: pointer;
+}
+.gu-search button:hover { background: var(--deep); }
+.gu-search-hint { margin: 0 0 8px; color: var(--ink-soft); font-size: 0.9rem; }
+
+/* Migas de pan */
+.gu-breadcrumb { display: flex; flex-wrap: wrap; gap: 4px; margin: 20px 0 4px; color: var(--ink-soft); font-size: 0.9rem; }
+.gu-breadcrumb a { color: var(--deep); text-decoration: none; }
+.gu-breadcrumb a:hover { text-decoration: underline; }
+.gu-breadcrumb span[aria-hidden] { color: var(--line); }
+.gu-breadcrumb .is-current { color: var(--ink); font-weight: 600; }
+
+/* Árbol de familias */
+.gu-familia { margin-top: 44px; }
+.gu-familia:first-of-type { margin-top: 24px; }
+.gu-familia-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 2px solid var(--ink); margin-bottom: 20px; }
+.gu-familia-head h2 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 1.5rem; line-height: 1.2; }
+.gu-familia-count { flex: none; color: var(--ink-soft); font-size: 0.9rem; font-weight: 600; }
+.gu-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin: 0; padding: 0; list-style: none; }
+.gu-tile {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px; height: 100%;
+  color: var(--ink); text-decoration: none; background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.gu-tile:hover { border-color: var(--deep); box-shadow: 0 6px 20px rgba(20, 40, 27, 0.1); transform: translateY(-2px); }
+.gu-tile-img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--paper); border-radius: var(--radius); }
+.gu-tile-name { font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
+.gu-tile-count { margin-top: auto; color: var(--ink-soft); font-size: 0.82rem; }
+
+/* Encabezado de una categoría */
+.gu-cat-head { padding: 28px 0 22px; }
+.gu-cat-head h1 { margin: 0 0 6px; font-family: var(--serif); font-weight: 600; font-size: clamp(1.6rem, 3.2vw, 2.3rem); line-height: 1.15; }
+.gu-cat-count { margin: 0; color: var(--ink-soft); font-weight: 600; }
+
+/* Filtros: chips de producto y país, funcionan como enlaces normales (sin JS) */
+.gu-filters { margin-bottom: 28px; }
+.gu-filters h2 { margin: 0 0 10px; font-size: 0.82rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.03em; }
+.gu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
+.gu-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; color: var(--ink); background: #fff;
+  border: 1px solid var(--line); border-radius: 999px; font-size: 0.85rem; font-weight: 600; text-decoration: none;
+}
+.gu-chip:hover { border-color: var(--deep); color: var(--deep); }
+.gu-chip span { color: var(--ink-soft); font-weight: 500; }
+.gu-chip.is-active { background: var(--forest); border-color: var(--forest); color: #fff; }
+.gu-chip.is-active span { color: #cddacb; }
+
+/* Grilla de empresas */
+.gu-cards { display: grid; gap: 26px 22px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.gu-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.gu-card-media { display: block; aspect-ratio: 4 / 3; background: var(--paper); }
+.gu-card-media img { width: 100%; height: 100%; object-fit: cover; }
+.gu-card-media.is-logo { display: grid; place-items: center; padding: 20px; }
+.gu-card-media.is-logo img { width: 100%; height: 100%; object-fit: contain; }
+.gu-card-body { display: flex; flex-direction: column; gap: 4px; padding: 16px; flex: 1; }
+.gu-card-name { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 1.15rem; line-height: 1.3; }
+.gu-card-name a { color: var(--ink); text-decoration: none; }
+.gu-card-name a:hover { color: var(--deep); text-decoration: underline; }
+.gu-card-country { margin: 0; color: var(--deep); font-size: 0.82rem; font-weight: 700; }
+.gu-card-desc { margin: 4px 0 0; color: var(--ink-soft); font-size: 0.92rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gu-card-cta {
+  margin-top: auto; align-self: flex-start; margin-top: 12px; padding: 8px 16px; color: var(--forest); background: var(--brand);
+  border-radius: var(--radius); font-size: 0.85rem; font-weight: 700; text-decoration: none;
+}
+.gu-card-cta:hover { background: var(--forest); color: #fff; }
+
+.gu-empty { padding: 40px 0; max-width: 52ch; }
+.gu-empty h2 { font-family: var(--serif); font-weight: 500; font-size: 1.4rem; margin: 0 0 10px; }
+.gu-empty p { margin: 0 0 20px; color: var(--ink-soft); }
+.suggestions-list { margin: 0 0 20px; padding-left: 1.2em; color: var(--ink-soft); }
+.suggestions-list li { margin-bottom: 6px; }

@@ -1,0 +1,53 @@
+---
+import { empresaUrl } from '../lib/pages';
+import { LEGACY, type Lang } from '../lib/i18n';
+import type { BannerElegido } from '../lib/api';
+
+interface Props {
+  lang: Lang;
+  banner: BannerElegido | null;
+  /** Solo para etiquetar la impresión en analytics (no afecta qué banner se pidió) */
+  posicion?: 'hero' | 'cuerpo';
+}
+const { lang, banner, posicion = 'cuerpo' } = Astro.props;
+
+// Mismo seguimiento que usaba Banners.pm, para que las estadísticas de los anunciantes no cambien.
+const href = banner
+  ? banner.enlace ??
+    empresaUrl(lang, banner.cliente, banner.empresa) +
+      `?c=BANNERS_CLICKS&utm_source=web&utm_medium=banner&utm_campaign=${encodeURIComponent(banner.empresa)}`
+  : null;
+const target = banner?.enlace ? '_blank' : undefined;
+const rel = banner?.enlace ? 'noopener' : undefined;
+const tipoClic = banner?.enlace ? 'external' : 'internal';
+
+// GTM ya está instalado en todo el sitio: esto solo manda el evento al dataLayer para que se arme
+// el trigger/tag de GA4 en la interfaz de GTM (acá no hace falta ningún ID de Analytics).
+const onClickJs = banner
+  ? `window.dataLayer && dataLayer.push({event:'banner_click',banner_id:${banner.id},client_id:${banner.cliente},banner_position:${JSON.stringify(`banner-${posicion}`)},banner_empresa:${JSON.stringify(banner.empresa)}});` +
+    `window.VetasAnalytics && VetasAnalytics.trackBannerClick(${banner.id}, ${banner.cliente}, ${JSON.stringify(href)}, ${JSON.stringify(tipoClic)})`
+  : undefined;
+---
+{banner && href && (
+  <a
+    class="banner-slot skeleton"
+    href={href}
+    target={target}
+    rel={rel}
+    data-banner-id={banner.id}
+    data-client-id={banner.cliente}
+    data-position={`banner-${posicion}`}
+    onclick={onClickJs}
+  >
+    <img
+      src={`${LEGACY}/banners/${banner.archivo}`}
+      alt={banner.empresa}
+      width={banner.ancho || undefined}
+      height={banner.alto || undefined}
+      loading="lazy"
+      decoding="async"
+      onerror="this.closest('.banner-slot').remove()"
+      onload="this.closest('.banner-slot').classList.remove('skeleton')"
+    />
+  </a>
+)}

@@ -1,0 +1,7 @@
+---
+import ReaderView from '../../../components/ReaderView.astro';
+import { loadReader } from '../../../lib/pages';
+
+const result = await loadReader(Astro, 'br');
+---
+<ReaderView lang="br" result={result} />

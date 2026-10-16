@@ -1,0 +1,26 @@
+# Backups de base de datos
+backups/
+*.sql
+*.sql.gz
+
+# Logs de backup
+backup_db.log
+backup_cron.log
+
+# Archivos temporales
+*.tmp
+*.swp
+*.swo
+*~
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+
+# Datos sensibles
+.env
+*.pem
+*.key
+
+# Credenciales del backup (nunca al repositorio)
+.vetas_backup.cnf
