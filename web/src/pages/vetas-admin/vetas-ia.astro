@@ -9,7 +9,7 @@ import '../../styles/admin.css';
   <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
     <div id="cargando" class="anun-cargando">Cargando…</div>
 
-    <div id="contenido" hidden>
+    <div id="via-contenido" hidden>
       <div class="anun-panel-head">
         <div>
           <h1 class="anun-title">VETAS IA</h1>
@@ -94,7 +94,7 @@ import '../../styles/admin.css';
       render((await res.json()).data as Datos);
       $('cargando').hidden = true;
       $('error').hidden = true;
-      $('contenido').hidden = false;
+      $("via-contenido").hidden = false;
     }
 
     $('rango').addEventListener('click', async (e) => {
