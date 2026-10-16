@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { COMPANY_BASE, VETAS_IA_BASE, type Lang } from '../lib/i18n';
+import markSvg from '../../public/vetas-ia/vetas-ia-mark.svg?raw';
 
 interface Props {
   lang: Lang;
@@ -84,7 +85,9 @@ const CONTENT: Record<Lang, {
 
 const c = CONTENT[lang];
 const { title, eyebrow, h1, lead, ...labels } = c;
-const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], labels };
+// El avatar va como data URI (sin pedir otro archivo, así no depende de las reglas de Apache)
+const avatar = `data:image/svg+xml;utf8,${encodeURIComponent(markSvg)}`;
+const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], avatar, labels };
 ---
 <Base lang={lang} title={c.title} description={c.lead} canonicalPath={VETAS_IA_BASE[lang]} alternates={VETAS_IA_BASE} section="none">
   <article class="via">
@@ -125,10 +128,7 @@ const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], labels };
 
   .via-msg { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; align-items: start; }
   .via-msg.is-user { grid-template-columns: minmax(0, 1fr); justify-items: end; }
-  .via-avatar {
-    width: 38px; height: 38px; border-radius: 50%; background: var(--forest); color: var(--brand);
-    display: grid; place-items: center; font-family: var(--serif); font-weight: 600; font-size: 0.95rem;
-  }
+  .via-avatar { width: 38px; height: 38px; display: block; }
   .via-bubble { padding: 11px 14px; border-radius: 12px; background: var(--paper); line-height: 1.5; white-space: pre-wrap; max-width: 62ch; }
   .via-msg.is-user .via-bubble { background: var(--forest); color: #fff; }
   .via-name { display: block; font-size: 0.78rem; font-weight: 700; color: var(--deep); margin-bottom: 2px; }

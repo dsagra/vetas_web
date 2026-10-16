@@ -24,6 +24,7 @@ interface Data {
   lang: 'es' | 'en' | 'br';
   api: string;
   companyBase: string;
+  avatar: string;
   labels: Record<string, string> & { chips: string[] };
 }
 
@@ -55,7 +56,12 @@ if (root && dataEl) {
 
   const burbuja = (rol: 'user' | 'assistant', texto: string, extra = '') => {
     const fila = el('div', `via-msg ${rol === 'user' ? 'is-user' : 'is-bot'}`);
-    if (rol === 'assistant') fila.append(el('div', 'via-avatar', 'V'));
+    if (rol === 'assistant') {
+      const av = el('img', 'via-avatar');
+      av.src = data.avatar;
+      av.alt = '';
+      fila.append(av);
+    }
     const b = el('div', `via-bubble ${extra}`.trim());
     if (rol === 'assistant') b.append(el('span', 'via-name', L.name));
     b.append(document.createTextNode(texto));
