@@ -116,6 +116,8 @@ const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<Salida
       model: config.ai.model,
       temperature: 0.3,
       max_tokens: config.ai.maxOutputTokens,
+      // Los gpt-oss razonan antes de responder: en "low" contestan en ~1 s y no gastan los tokens de salida pensando
+      ...(config.ai.model.includes('gpt-oss') && { reasoning_effort: 'low' }),
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: SISTEMA(lang) }, ...mensajes],
     }),

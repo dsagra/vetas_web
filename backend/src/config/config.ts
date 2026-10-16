@@ -120,7 +120,7 @@ const config: Config = {
     provider: process.env.AI_PROVIDER || 'groq',
     baseUrl: (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
     apiKey: process.env.AI_API_KEY || process.env.GROQ_API_KEY || null,
-    model: process.env.AI_MODEL || 'llama-3.1-8b-instant',
+    model: process.env.AI_MODEL || 'openai/gpt-oss-120b',
     dailyBudgetUsd: parseFloat(process.env.AI_DAILY_BUDGET_USD || '3'),
     maxMessageChars: parseInt(process.env.AI_MAX_MESSAGE_CHARS || '500', 10),
     maxTurnsPerProject: parseInt(process.env.AI_MAX_TURNS || '12', 10),
