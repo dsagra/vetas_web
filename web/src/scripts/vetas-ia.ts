@@ -25,8 +25,16 @@ interface Data {
   api: string;
   companyBase: string;
   avatar: string;
+  siteKey: string;
   labels: Record<string, string> & { chips: string[] };
 }
+
+interface Recaptcha {
+  render(el: HTMLElement, opts: Record<string, unknown>): number;
+  execute(id: number): void;
+  reset(id: number): void;
+}
+type WindowConRecaptcha = Window & { grecaptcha?: Recaptcha; __viaRecaptchaListo?: () => void };
 
 const root = document.getElementById('vetas-ia');
 const dataEl = document.getElementById('via-data');
@@ -42,6 +50,75 @@ if (root && dataEl) {
 
   let historial: Mensaje[] = [];
   let ocupado = false;
+
+  // reCAPTCHA invisible: se resuelve una vez y el backend lo cambia por una sesión de 2 horas (mismo patrón que
+  // scripts/contacto.ts). Si la sesión vence, el chat pide otra solo, sin que la persona haga nada.
+  const w = window as WindowConRecaptcha;
+  let sesion = '';
+  let widget: number | null = null;
+  let entregarToken: ((t: string) => void) | null = null;
+  let fallarToken: ((e: Error) => void) | null = null;
+
+  const cargarRecaptcha = (): Promise<void> => {
+    if (w.grecaptcha?.render) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      w.__viaRecaptchaListo = resolve;
+      if (document.querySelector('script[data-recaptcha]')) return;
+      const s = document.createElement('script');
+      s.src = 'https://www.google.com/recaptcha/api.js?onload=__viaRecaptchaListo&render=explicit';
+      s.async = true;
+      s.dataset.recaptcha = '1';
+      s.onerror = () => reject(new Error('recaptcha'));
+      document.head.appendChild(s);
+    });
+  };
+
+  const pedirToken = async (): Promise<string> => {
+    await cargarRecaptcha();
+    const g = w.grecaptcha as Recaptcha;
+    return new Promise<string>((resolve, reject) => {
+      entregarToken = resolve;
+      fallarToken = reject;
+      if (widget === null) {
+        widget = g.render(root.querySelector<HTMLElement>('.via-recaptcha')!, {
+          sitekey: data.siteKey,
+          size: 'invisible',
+          callback: (t: string) => entregarToken?.(t),
+          'error-callback': () => fallarToken?.(new Error('recaptcha')),
+        });
+      } else {
+        g.reset(widget);
+      }
+      g.execute(widget);
+    });
+  };
+
+  /** Devuelve null si se abrió la sesión, o el texto de error a mostrar. */
+  const abrirSesion = async (): Promise<string | null> => {
+    try {
+      const token = await pedirToken();
+      const res = await fetch(`${data.api}/api/vetas-ia/sesion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        sesion = json.data.sesion;
+        return null;
+      }
+      return res.status === 422 ? L.errorCaptcha : res.status === 429 ? L.errorTooMany : res.status === 503 ? L.errorUnavailable : L.errorGeneric;
+    } catch {
+      return L.errorCaptcha;
+    }
+  };
+
+  const pedirTurno = (): Promise<Response> =>
+    fetch(`${data.api}/api/vetas-ia/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: historial, lang: data.lang, sesion }),
+    });
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string) => {
     const e = document.createElement(tag);
@@ -132,11 +209,28 @@ if (root && dataEl) {
     bloquear(true);
     const escribiendo = burbuja('assistant', L.sending, 'is-typing');
     try {
-      const res = await fetch(`${data.api}/api/vetas-ia/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: historial, lang: data.lang }),
-      });
+      if (!sesion) {
+        const falla = await abrirSesion();
+        if (falla) {
+          escribiendo.remove();
+          historial.pop();
+          burbuja('assistant', falla, 'is-error');
+          return;
+        }
+      }
+      let res = await pedirTurno();
+      if (res.status === 401) {
+        // Sesión vencida: se abre otra y se reintenta el mismo turno una vez
+        sesion = '';
+        const falla = await abrirSesion();
+        if (falla) {
+          escribiendo.remove();
+          historial.pop();
+          burbuja('assistant', falla, 'is-error');
+          return;
+        }
+        res = await pedirTurno();
+      }
       const json = await res.json().catch(() => ({}));
       escribiendo.remove();
       if (!res.ok || !json.success) {
@@ -177,6 +271,8 @@ if (root && dataEl) {
     e.preventDefault();
     enviar(input.value);
   });
+  // Se carga apenas la persona interactúa, para que el primer mensaje no espere la descarga del script
+  input.addEventListener('focus', () => void cargarRecaptcha().catch(() => undefined), { once: true });
   reiniciar.addEventListener('click', empezar);
   empezar();
 }

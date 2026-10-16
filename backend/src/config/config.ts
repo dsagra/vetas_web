@@ -66,8 +66,8 @@ interface Config {
     apiKey: string | null;
     /** Modelo para extraer datos del texto libre. Configurable: no se hardcodea en el código. */
     model: string;
-    /** Tope de gasto por día en USD. Al alcanzarlo, se pasa a modo degradado hasta el día siguiente. */
-    dailyBudgetUsd: number;
+    /** Tope de consultas al modelo por día (entre todos los visitantes). Al alcanzarlo, VETAS IA queda no disponible hasta el día siguiente. */
+    dailyMaxRequests: number;
     maxMessageChars: number;
     maxTurnsPerProject: number;
     maxOutputTokens: number;
@@ -121,7 +121,7 @@ const config: Config = {
     baseUrl: (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
     apiKey: process.env.AI_API_KEY || process.env.GROQ_API_KEY || null,
     model: process.env.AI_MODEL || 'openai/gpt-oss-120b',
-    dailyBudgetUsd: parseFloat(process.env.AI_DAILY_BUDGET_USD || '3'),
+    dailyMaxRequests: parseInt(process.env.AI_DAILY_MAX_REQUESTS || '3000', 10),
     maxMessageChars: parseInt(process.env.AI_MAX_MESSAGE_CHARS || '500', 10),
     maxTurnsPerProject: parseInt(process.env.AI_MAX_TURNS || '12', 10),
     maxOutputTokens: parseInt(process.env.AI_MAX_OUTPUT_TOKENS || '1200', 10),

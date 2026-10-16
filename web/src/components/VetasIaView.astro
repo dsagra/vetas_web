@@ -11,12 +11,14 @@ const { lang } = Astro.props;
 // En producción la API está en el mismo dominio; solo en pruebas locales hace falta indicar dónde está
 // (mismo patrón que ContactView.astro).
 const origin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
+// Misma clave pública de reCAPTCHA que el formulario de contacto (ContactView.astro)
+const recaptchaSiteKey = process.env.RECAPTCHA_SITE_KEY ?? '6LdMFXAUAAAAAB_UlEC3ioDMoEWycTTHiv4Zdavv';
 
 const CONTENT: Record<Lang, {
   title: string; eyebrow: string; h1: string; lead: string; name: string;
   hello: string; placeholder: string; send: string; sending: string;
   chips: string[]; materialsTitle: string; providers: string; noProviders: string; seeProvider: string;
-  errorGeneric: string; errorTooMany: string; errorUnavailable: string; restart: string; disclaimer: string;
+  errorGeneric: string; errorCaptcha: string; errorTooMany: string; errorUnavailable: string; restart: string; disclaimer: string;
 }> = {
   es: {
     title: 'VETAS IA, tu asistente de proyectos',
@@ -34,6 +36,7 @@ const CONTENT: Record<Lang, {
     noProviders: 'Todavía no tenemos proveedores cargados para este material.',
     seeProvider: 'Ver ficha',
     errorGeneric: 'No pude responder ahora. Probá de nuevo en un momento.',
+    errorCaptcha: 'No pudimos verificar que sos una persona. Probá de nuevo.',
     errorTooMany: 'Llegaste al límite de consultas por ahora. Probá de nuevo más tarde.',
     errorUnavailable: 'VETAS IA no está disponible en este momento.',
     restart: 'Empezar de nuevo',
@@ -55,6 +58,7 @@ const CONTENT: Record<Lang, {
     noProviders: 'We do not have suppliers listed for this material yet.',
     seeProvider: 'View profile',
     errorGeneric: 'I could not answer right now. Please try again in a moment.',
+    errorCaptcha: 'We could not verify that you are a person. Please try again.',
     errorTooMany: 'You reached the query limit for now. Please try again later.',
     errorUnavailable: 'VETAS AI is not available at the moment.',
     restart: 'Start over',
@@ -76,6 +80,7 @@ const CONTENT: Record<Lang, {
     noProviders: 'Ainda não temos fornecedores cadastrados para este material.',
     seeProvider: 'Ver ficha',
     errorGeneric: 'Não consegui responder agora. Tente novamente em instantes.',
+    errorCaptcha: 'Não conseguimos verificar que você é uma pessoa. Tente novamente.',
     errorTooMany: 'Você atingiu o limite de consultas por enquanto. Tente novamente mais tarde.',
     errorUnavailable: 'A VETAS IA não está disponível no momento.',
     restart: 'Começar de novo',
@@ -87,7 +92,7 @@ const c = CONTENT[lang];
 const { title, eyebrow, h1, lead, ...labels } = c;
 // El avatar va como data URI (sin pedir otro archivo, así no depende de las reglas de Apache)
 const avatar = `data:image/svg+xml;utf8,${encodeURIComponent(markSvg)}`;
-const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], avatar, labels };
+const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], avatar, siteKey: recaptchaSiteKey, labels };
 ---
 <Base lang={lang} title={c.title} description={c.lead} canonicalPath={VETAS_IA_BASE[lang]} alternates={VETAS_IA_BASE} section="none">
   <article class="via">
@@ -108,6 +113,7 @@ const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], avatar, label
           <button type="submit">{c.send}</button>
         </form>
         <button type="button" class="via-restart" hidden>{c.restart}</button>
+        <div class="via-recaptcha"></div>
       </section>
     </div>
 
