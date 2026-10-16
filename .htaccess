@@ -85,6 +85,9 @@ RewriteRule ^(revistas-anteriores|en/previous-issues|br/edicoes-anteriores)(/.*)
 # Quiénes somos (es / en / br)
 RewriteRule ^(quienes-somos|en/about-us|br/quem-somos)(/.*)?$ /web/$1$2 [L]
 
+# VETAS IA, asistente de proyectos (es / en / br)
+RewriteRule ^(vetas-ia|en/vetas-ai|br/vetas-ia)(/.*)?$ /web/$1$2 [L]
+
 # Contacto (es / en / br)
 RewriteRule ^(contacto|en/contact|br/contato)(/.*)?$ /web/$1$2 [L]
 
