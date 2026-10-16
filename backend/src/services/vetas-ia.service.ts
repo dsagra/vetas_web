@@ -108,6 +108,11 @@ const interpretar = (texto: string): SalidaModelo | null => {
   return { respuesta, listo: o.listo === true && materiales.length > 0, materiales };
 };
 
+/** Los turnos previos del asistente se reenvían con el mismo formato JSON que se le exige: si aparecen como
+ *  texto plano, el modelo los imita y deja de responder en JSON. */
+const comoHistorial = (m: MensajeChat): MensajeChat =>
+  m.role === 'assistant' ? { role: 'assistant', content: JSON.stringify({ respuesta: m.content, listo: false, materiales: [] }) } : m;
+
 const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<SalidaModelo> => {
   const res = await fetch(`${config.ai.baseUrl}/chat/completions`, {
     method: 'POST',
@@ -119,11 +124,22 @@ const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<Salida
       // Los gpt-oss razonan antes de responder: en "low" contestan en ~1 s y no gastan los tokens de salida pensando
       ...(config.ai.model.includes('gpt-oss') && { reasoning_effort: 'low' }),
       response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: SISTEMA(lang) }, ...mensajes],
+      messages: [{ role: 'system', content: SISTEMA(lang) }, ...mensajes.map(comoHistorial)],
     }),
     signal: AbortSignal.timeout(30_000),
   });
-  if (!res.ok) throw new Error(`El modelo respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    const cuerpo = await res.text();
+    // Si igual contestó en texto plano, Groq lo rechaza (json_validate_failed) pero devuelve lo generado:
+    // sirve como respuesta de una pregunta más de la entrevista.
+    try {
+      const generado = limpio(JSON.parse(cuerpo)?.error?.failed_generation);
+      if (generado && !generado.startsWith('{')) return { respuesta: generado.slice(0, 1500), listo: false, materiales: [] };
+    } catch {
+      /* cuerpo que no es JSON: se informa abajo */
+    }
+    throw new Error(`El modelo respondió ${res.status}: ${cuerpo.slice(0, 300)}`);
+  }
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const salida = interpretar(data.choices?.[0]?.message?.content ?? '');
   if (!salida) throw new Error('El modelo devolvió una respuesta que no se pudo interpretar');
@@ -152,7 +168,14 @@ export const conversar = async (
     const salida = await llamarModelo(mensajes, lang);
     const materiales: MaterialRecomendado[] = salida.listo
       ? await Promise.all(
-          salida.materiales.map(async (m) => ({ ...m, proveedores: await proveedoresPara(m.busqueda, lang) }))
+          salida.materiales.map(async (m) => ({
+            ...m,
+            // Si la búsqueda de un material falla, el visitante igual recibe la lista (sin proveedores para ese ítem)
+            proveedores: await proveedoresPara(m.busqueda, lang).catch((e) => {
+              console.error('VETAS IA: falló la búsqueda de proveedores de', m.busqueda, e);
+              return [];
+            }),
+          }))
         )
       : [];
     return { ok: true, datos: { respuesta: salida.respuesta, materiales } };
