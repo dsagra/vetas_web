@@ -33,6 +33,8 @@ export type ErrorVetasIa = 'no-configurado' | 'invalida' | 'servicio';
 const IDIOMA: Record<Lang, string> = { es: 'español rioplatense', en: 'English', br: 'português do Brasil' };
 const MAX_MATERIALES = 8;
 const PROVEEDORES_POR_MATERIAL = 3;
+/** Cuántas candidatas se traen por material antes de sortear las que se muestran (la búsqueda desempata por orden alfabético: sin esto, siempre saldrían las mismas). */
+const CANDIDATAS_POR_MATERIAL = 30;
 
 const SISTEMA = (lang: Lang) => `Sos VETAS IA, el asistente de VETAS (la guía de proveedores de la industria de la madera y el mueble). Hablás de forma cálida, simple y cercana, como un buen asesor de corralón/carpintería que ayuda a alguien a resolver su proyecto. Respondé siempre en ${IDIOMA[lang]}.
 
@@ -161,13 +163,13 @@ const singular = (w: string): string => (w.length > 4 && w.endsWith('ces') ? `${
  *     la base ignora (y no depende del plural/singular);
  *  3. categorías de la guía cuyo nombre contiene el material, con las empresas anotadas en ellas.
  */
-const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGuia[]> => {
+const candidatasPara = async (busqueda: string, lang: Lang): Promise<EmpresaGuia[]> => {
   const palabras = busqueda
     .toLowerCase()
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !RELLENO.has(w));
   const intentos = [...new Set([busqueda.toLowerCase(), ...palabras, ...palabras.map(singular)])];
-  const op = { page: 1, limit: PROVEEDORES_POR_MATERIAL };
+  const op = { page: 1, limit: CANDIDATAS_POR_MATERIAL };
 
   for (const q of intentos) {
     const { empresas } = await buscarEmpresas(q, lang, op);
@@ -185,6 +187,19 @@ const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGui
   }
   return [];
 };
+
+/** Sortea `n` al azar (Fisher-Yates) para que cada consulta muestre proveedores distintos y todos tengan su turno. */
+const sortear = <T>(lista: T[], n: number): T[] => {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia.slice(0, n);
+};
+
+const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGuia[]> =>
+  sortear(await candidatasPara(busqueda, lang), PROVEEDORES_POR_MATERIAL);
 
 /** Embudo y demanda sin proveedor. Va "en segundo plano" (sin await): nunca demora ni rompe la respuesta. */
 const registrarAnalitica = async (sid: string, lang: Lang, mensajes: MensajeChat[], proyecto: string, materiales: MaterialRecomendado[]) => {
