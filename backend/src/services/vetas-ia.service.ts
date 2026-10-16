@@ -151,27 +151,35 @@ const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<Salida
 
 const RELLENO = new Set(['para', 'con', 'sin', 'del', 'los', 'las', 'una', 'uno', 'por', 'que', 'tipo']);
 
+/** "tapacantos" -> "tapacanto", "correderas" -> "corredera", "bisagras" -> "bisagra" (los proveedores suelen escribir el singular). */
+const singular = (w: string): string => (w.length > 4 && w.endsWith('ces') ? `${w.slice(0, -3)}z` : w.length > 4 && w.endsWith('es') && /[nrdzl]es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
+
 /**
- * Busca proveedores en tres pasos, del más al menos específico:
- *  1. la frase completa (el buscador exige todas las palabras);
- *  2. cada palabra suelta, sin descartar las cortas: "mdf" tiene 3 letras;
- *  3. las categorías de la guía cuyo nombre contiene la frase o una palabra, con las empresas anotadas en ellas
- *     (cubre materiales que ningún proveedor menciona con esas palabras exactas en su texto).
+ * Busca proveedores del más al menos específico, y se detiene en el primer paso que encuentre alguno:
+ *  1. índice de texto con la frase completa y con cada palabra (en plural y en singular);
+ *  2. contenido del texto de la empresa con LIKE: encuentra palabras cortas como "mdf" que el índice de texto de
+ *     la base ignora (y no depende del plural/singular);
+ *  3. categorías de la guía cuyo nombre contiene el material, con las empresas anotadas en ellas.
  */
 const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGuia[]> => {
   const palabras = busqueda
     .toLowerCase()
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !RELLENO.has(w));
-  const intentos = [...new Set([busqueda, ...palabras])];
+  const intentos = [...new Set([busqueda.toLowerCase(), ...palabras, ...palabras.map(singular)])];
+  const op = { page: 1, limit: PROVEEDORES_POR_MATERIAL };
 
   for (const q of intentos) {
-    const { empresas } = await buscarEmpresas(q, lang, { page: 1, limit: PROVEEDORES_POR_MATERIAL });
+    const { empresas } = await buscarEmpresas(q, lang, op);
+    if (empresas.length > 0) return empresas;
+  }
+  for (const q of [...palabras.map(singular), busqueda.toLowerCase()]) {
+    const { empresas } = await buscarEmpresas(q, lang, { ...op, like: true });
     if (empresas.length > 0) return empresas;
   }
   for (const q of intentos) {
     for (const cat of await buscarCategorias(q, lang, 2)) {
-      const r = await listarResultados(cat.id, lang, { page: 1, limit: PROVEEDORES_POR_MATERIAL });
+      const r = await listarResultados(cat.id, lang, op);
       if (r && r.empresas.length > 0) return r.empresas;
     }
   }

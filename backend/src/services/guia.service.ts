@@ -333,7 +333,7 @@ interface ResultadoBusqueda {
 export const buscarEmpresas = async (
   q: string,
   lang: Lang,
-  op: { pais?: string; page: number; limit: number }
+  op: { pais?: string; page: number; limit: number; /** Busca por contenido del texto (LIKE) en vez del índice de texto: encuentra palabras cortas ("mdf") que ese índice ignora */ like?: boolean }
 ): Promise<ResultadoBusqueda> => {
   const texto = limpio(q).slice(0, 80);
   if (!texto) return { empresas: [], paises: [], pagination: { page: 1, limit: op.limit, total: 0, totalPages: 0 } };
@@ -349,7 +349,10 @@ export const buscarEmpresas = async (
   const comodin = `%${escapeLike(texto)}%`;
   const pais = op.pais ? limpio(op.pais).slice(0, 60) : '';
   const filtroPais = pais ? ' AND U.PAIS = :pais' : '';
-  const condicionTexto = '(MATCH (U.BUSCADOR) AGAINST (:booleano IN BOOLEAN MODE) OR U.EMPRESA LIKE :comodin)';
+  const condicionTexto = op.like
+    ? '(U.BUSCADOR LIKE :comodin OR U.EMPRESA LIKE :comodin)'
+    : '(MATCH (U.BUSCADOR) AGAINST (:booleano IN BOOLEAN MODE) OR U.EMPRESA LIKE :comodin)';
+  const puntuacionSql = op.like ? '0' : 'MATCH (U.BUSCADOR) AGAINST (:booleano IN BOOLEAN MODE)';
   const replacements = { booleano, comodin, guia: guia ?? 0, pais };
 
   const [{ total }] = await sequelize.query<{ total: number }>(
@@ -360,7 +363,7 @@ export const buscarEmpresas = async (
   const offset = (op.page - 1) * op.limit;
   const usuarios = await sequelize.query<UsuarioRow>(
     `SELECT U.ID, U.EMPRESA, U.PAIS, U.NOPUBLICARUBRO, U.SINDINAMICA, U.SITE, ${DESC_COL[lang]} AS D, DESCRIPT AS D_ES,
-            MATCH (U.BUSCADOR) AGAINST (:booleano IN BOOLEAN MODE) AS puntuacion
+            ${puntuacionSql} AS puntuacion
      FROM USUARIOS U WHERE ${activa} AND ${condicionTexto}${filtroPais}
      ORDER BY puntuacion DESC, U.EMPRESA ASC LIMIT :limit OFFSET :offset`,
     { replacements: { ...replacements, limit: op.limit, offset }, type: QueryTypes.SELECT }
