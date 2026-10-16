@@ -7,6 +7,7 @@ import { COOKIE_SESION } from '../middlewares/anuncianteAuth';
 import { verificarClaveAdmin, firmarSesionAdmin, iniciarSesionAdminConGoogle } from '../services/admin-auth.service';
 import { firmarSesion } from '../services/anunciantes-auth.service';
 import config from '../config/config';
+import { resumen as resumenVetasIa } from '../services/vetas-ia-analytics.service';
 import { clientIp } from '../utils/request';
 import {
   estadisticasGenerales,
@@ -252,5 +253,14 @@ export const trafico = async (req: Request, res: Response) => {
     res.json(successResponse(await traficoPorOrigen(entero(req.query.dias, 14, 1, 90))));
   } catch (error) {
     fallo(res, error, 'No se pudo analizar el tráfico');
+  }
+};
+
+/** GET /api/admin/panel/vetas-ia?dias=30 — embudo de VETAS IA, materiales pedidos, demanda sin proveedor y proveedores. */
+export const vetasIa = async (req: Request, res: Response) => {
+  try {
+    res.json(successResponse(await resumenVetasIa(entero(req.query.dias, 30, 1, 90))));
+  } catch (error) {
+    fallo(res, error, 'No se pudo cargar la analítica de VETAS IA (¿se corrió sql/create_vetas_ia_analytics.sql?)');
   }
 };

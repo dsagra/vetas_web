@@ -1,0 +1,113 @@
+---
+import Base from '../../layouts/Base.astro';
+import AdminTopbar from '../../components/AdminTopbar.astro';
+import '../../styles/anunciantes.css';
+import '../../styles/admin.css';
+---
+<Base lang="es" title="VETAS IA" canonicalPath="/vetas-admin/vetas-ia" section="none" noindex chrome={false}>
+  <AdminTopbar activo="vetas-ia" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">VETAS IA</h1>
+          <p class="anun-subtitle" id="subtitulo">—</p>
+        </div>
+      </div>
+
+      <div class="anun-rango" id="rango" role="group" aria-label="Rango de fechas">
+        <button type="button" data-dias="7">Últimos 7 días</button>
+        <button type="button" data-dias="30" aria-pressed="true">Últimos 30 días</button>
+        <button type="button" data-dias="90">Últimos 90 días</button>
+      </div>
+
+      <p class="anun-nota">Recorrido: <b>conversaciones</b> que empezaron → <b>listas de materiales</b> armadas → <b>proveedores mostrados</b> → <b>clics</b> a su ficha. No se guarda el texto que escribe la gente, solo el tipo de proyecto y los materiales que surgieron. <b>"Sin proveedor"</b> son materiales que la gente necesita y VETAS todavía no tiene a quién recomendar: es la lista de a quién conviene sumar.</p>
+
+      <div class="anun-metricas" id="kpis"></div>
+
+      <section class="anun-seccion" style="margin-bottom: 32px;"><h2>Por día</h2><div id="por-dia" class="admin-tabla-scroll"></div></section>
+      <div class="admin-dos-cols" style="margin-bottom: 32px;">
+        <section class="anun-seccion"><h2>Proyectos más pedidos</h2><div id="proyectos" class="admin-tabla-scroll"></div></section>
+        <section class="anun-seccion"><h2>Materiales más pedidos</h2><div id="materiales" class="admin-tabla-scroll"></div></section>
+      </div>
+      <div class="admin-dos-cols">
+        <section class="anun-seccion"><h2>Demanda sin proveedor</h2><div id="sin-proveedor" class="admin-tabla-scroll"></div></section>
+        <section class="anun-seccion"><h2>Proveedores recomendados</h2><div id="proveedores" class="admin-tabla-scroll"></div></section>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden><p>No pudimos cargar la analítica de VETAS IA. Si es la primera vez, falta crear las tablas (sql/create_vetas_ia_analytics.sql).</p></div>
+  </div>
+
+  <script>
+    interface Datos {
+      dias: number;
+      totales: { conversaciones: number; mensajes: number; listas: number; proveedoresMostrados: number; clics: number };
+      porDia: { fecha: string; conversaciones: number; listas: number; clics: number }[];
+      proyectos: { nombre: string; cantidad: number }[];
+      materiales: { nombre: string; veces: number; sinProveedor: number }[];
+      sinProveedor: { nombre: string; cantidad: number }[];
+      proveedores: { id: number; empresa: string; mostrado: number; clics: number }[];
+    }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const numero = (n: number) => n.toLocaleString('es-AR');
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const pct = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %` : '—');
+
+    let dias = 30;
+
+    function tabla(id: string, cab: string[], filas: string[]) {
+      $(id).innerHTML = filas.length === 0
+        ? '<p class="anun-vacio">Sin datos en este período.</p>'
+        : `<table class="anun-tabla"><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table>`;
+    }
+
+    function render(d: Datos) {
+      const t = d.totales;
+      $('subtitulo').textContent = `${numero(t.conversaciones)} conversaciones en los últimos ${d.dias} días.`;
+      const kpi = (valor: string, etiqueta: string, nota = '') =>
+        `<div class="anun-metrica"><span class="anun-metrica-valor">${valor}</span><span class="anun-metrica-label">${etiqueta}${nota ? ` · ${nota}` : ''}</span></div>`;
+      $('kpis').innerHTML = [
+        kpi(numero(t.conversaciones), 'Conversaciones'),
+        kpi(numero(t.mensajes), 'Mensajes', t.conversaciones ? `${(t.mensajes / t.conversaciones).toLocaleString('es-AR', { maximumFractionDigits: 1 })} por conversación` : ''),
+        kpi(numero(t.listas), 'Listas de materiales', `${pct(t.listas, t.conversaciones)} de las conversaciones`),
+        kpi(numero(t.proveedoresMostrados), 'Proveedores mostrados'),
+        kpi(numero(t.clics), 'Clics a proveedores', `${pct(t.clics, t.listas)} de las listas`),
+      ].join('');
+
+      const maximo = Math.max(1, ...d.porDia.map((x) => x.conversaciones));
+      tabla('por-dia', ['Día', 'Conversaciones', 'Listas', 'Clics', ''], d.porDia.map((x) => `<tr><td>${x.fecha}</td><td>${numero(x.conversaciones)}</td><td>${numero(x.listas)}</td><td>${numero(x.clics)}</td>
+        <td style="width:35%"><span style="display:block;height:10px;border-radius:5px;background:var(--brand);width:${Math.max(1, Math.round((x.conversaciones / maximo) * 100))}%"></span></td></tr>`));
+      tabla('proyectos', ['Proyecto', 'Conversaciones'], d.proyectos.map((f) => `<tr><td>${escapar(f.nombre)}</td><td>${numero(f.cantidad)}</td></tr>`));
+      tabla('materiales', ['Material', 'Veces', 'Sin proveedor'], d.materiales.map((f) => `<tr><td>${escapar(f.nombre)}</td><td>${numero(f.veces)}</td><td${f.sinProveedor > 0 ? ' style="color:#b3261e;font-weight:700"' : ''}>${numero(f.sinProveedor)}</td></tr>`));
+      tabla('sin-proveedor', ['Material sin nadie a quién recomendar', 'Veces'], d.sinProveedor.map((f) => `<tr><td>${escapar(f.nombre)}</td><td>${numero(f.cantidad)}</td></tr>`));
+      tabla('proveedores', ['Empresa', 'Mostrada', 'Clics', 'Clics / mostrada'], d.proveedores.map((f) => `<tr><td><a href="/empresas/${f.id}" target="_blank" rel="noopener">${escapar(f.empresa)}</a></td><td>${numero(f.mostrado)}</td><td>${numero(f.clics)}</td><td>${pct(f.clics, f.mostrado)}</td></tr>`));
+    }
+
+    async function cargar() {
+      const res = await fetch(`/api/admin/panel/vetas-ia?dias=${dias}`);
+      if (res.status === 401) { window.location.href = '/vetas-admin/ingresar'; return; }
+      if (!res.ok) throw new Error('sin datos');
+      render((await res.json()).data as Datos);
+      $('cargando').hidden = true;
+      $('error').hidden = true;
+      $('contenido').hidden = false;
+    }
+
+    $('rango').addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-dias]');
+      if (!btn) return;
+      dias = parseInt(btn.dataset.dias as string, 10);
+      $('rango').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      await cargar().catch(() => { $('error').hidden = false; });
+    });
+
+    cargar().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

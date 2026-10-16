@@ -372,7 +372,7 @@ export const trackClientAction = async (req: Request, res: Response) => {
   }
 };
 
-const ORIGENES_FICHA = ['revista', 'guia', 'noticias', 'busqueda', 'home', 'banner', 'directo', 'otro'] as const;
+const ORIGENES_FICHA = ['revista', 'guia', 'noticias', 'busqueda', 'home', 'banner', 'vetas_ia', 'directo', 'otro'] as const;
 
 /**
  * Registra que alguien llegó a la ficha de una empresa, y desde dónde (revista, guía, noticias, búsqueda,

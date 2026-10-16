@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { conversar } from '../services/vetas-ia.service';
+import { registrar, sidValido } from '../services/vetas-ia-analytics.service';
 import { abrirSesion, reservarConsultaDelDia, sesionValida } from '../services/vetas-ia-acceso.service';
 import { clientIp } from '../utils/request';
 import { permitir } from '../utils/rateLimit';
@@ -25,7 +26,7 @@ export const chat = async (req: Request, res: Response) => {
     return res.status(503).json({ ...errorResponse('VETAS IA alcanzó su límite de hoy.'), codigo: 'limite-diario' });
   }
 
-  const r = await conversar(b.messages, parseLang(b.lang));
+  const r = await conversar(b.messages, parseLang(b.lang), sidValido(b.sid, `ip-${ip}`));
   if (r.ok) return res.json(successResponse(r.datos));
 
   if (r.codigo === 'no-configurado') {
@@ -52,4 +53,18 @@ export const sesion = async (req: Request, res: Response) => {
   }
   if (r.codigo === 'servicio') return res.status(503).json({ ...errorResponse('No se pudo verificar reCAPTCHA.'), codigo: r.codigo });
   return res.status(422).json({ ...errorResponse('Verificación reCAPTCHA no superada.'), codigo: r.codigo });
+};
+
+/** POST /api/vetas-ia/clic {sid, sesion, proveedor, material} — el visitante abrió la ficha de un proveedor recomendado */
+export const clic = async (req: Request, res: Response) => {
+  const b = req.body ?? {};
+  const ip = clientIp(req);
+  res.set('Cache-Control', 'no-store');
+  const proveedor = Number(b.proveedor);
+  // Respuesta vacía en todos los casos: es medición, no hay nada que el navegador tenga que mostrar
+  if (!sesionValida(b.sesion) || !Number.isInteger(proveedor) || proveedor <= 0) return res.status(204).end();
+  if (!permitir(`vetas-ia:c:${ip}`, 60, 3_600_000)) return res.status(204).end();
+  const material = typeof b.material === 'string' ? b.material.slice(0, 60) : '';
+  await registrar([{ tipo: 'provider_click', sid: sidValido(b.sid, `ip-${ip}`), providerId: proveedor, meta: { material } }]);
+  return res.status(204).end();
 };

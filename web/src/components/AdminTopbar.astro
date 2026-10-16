@@ -2,7 +2,7 @@
 // Header del panel del administrador general. Mismos colores de marca que el de anunciantes; lo que lo
 // distingue es la etiqueta "Administración".
 interface Props {
-  activo?: 'panel' | 'noticias' | 'trafico' | 'accesos';
+  activo?: 'panel' | 'noticias' | 'trafico' | 'vetas-ia' | 'accesos';
 }
 const { activo } = Astro.props;
 ---
@@ -16,6 +16,7 @@ const { activo } = Astro.props;
       <a href="/vetas-admin/panel" aria-current={activo === 'panel' ? 'page' : undefined}>Estadísticas y anunciantes</a>
       <a href="/vetas-admin/noticias" aria-current={activo === 'noticias' ? 'page' : undefined}>Noticias</a>
       <a href="/vetas-admin/trafico" aria-current={activo === 'trafico' ? 'page' : undefined}>Tráfico</a>
+      <a href="/vetas-admin/vetas-ia" aria-current={activo === 'vetas-ia' ? 'page' : undefined}>VETAS IA</a>
       <a href="/vetas-admin/accesos" aria-current={activo === 'accesos' ? 'page' : undefined}>Accesos</a>
       <a href="#" id="admin-salir">Salir</a>
     </nav>

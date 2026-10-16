@@ -9,6 +9,7 @@ import config from '../config/config';
 import { Lang } from '../types/search.types';
 import { EmpresaGuia } from '../types/guia.types';
 import { buscarEmpresas } from './guia.service';
+import { registrar, registrarSinProveedor } from './vetas-ia-analytics.service';
 
 export interface MensajeChat {
   role: 'user' | 'assistant';
@@ -50,6 +51,7 @@ REGLAS
 FORMATO: respondé SIEMPRE y SOLO con un objeto JSON válido, sin texto fuera del JSON, con esta forma exacta:
 {
   "respuesta": "tu mensaje al visitante (texto plano, sin markdown ni listas con símbolos; hasta 6 líneas)",
+  "proyecto": "qué quiere hacer, en 1 a 3 palabras en español y minúsculas (ej. placard, mesa de comedor, deck); vacío si todavía no se sabe",
   "listo": false,
   "materiales": [
     { "nombre": "nombre claro del material para mostrar", "nota": "cantidad o especificación orientativa, corta", "busqueda": "1 o 2 palabras en español para buscar proveedores" }
@@ -77,6 +79,7 @@ export const normalizarMensajes = (raw: unknown): MensajeChat[] | null => {
 
 interface SalidaModelo {
   respuesta: string;
+  proyecto: string;
   listo: boolean;
   materiales: { nombre: string; nota: string; busqueda: string }[];
 }
@@ -105,7 +108,7 @@ const interpretar = (texto: string): SalidaModelo | null => {
     })
     .filter((m) => m.nombre && m.busqueda)
     .slice(0, MAX_MATERIALES);
-  return { respuesta, listo: o.listo === true && materiales.length > 0, materiales };
+  return { respuesta, proyecto: limpio(o.proyecto).toLowerCase().slice(0, 40), listo: o.listo === true && materiales.length > 0, materiales };
 };
 
 /** Los turnos previos del asistente se reenvían con el mismo formato JSON que se le exige: si aparecen como
@@ -134,7 +137,7 @@ const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<Salida
     // sirve como respuesta de una pregunta más de la entrevista.
     try {
       const generado = limpio(JSON.parse(cuerpo)?.error?.failed_generation);
-      if (generado && !generado.startsWith('{')) return { respuesta: generado.slice(0, 1500), listo: false, materiales: [] };
+      if (generado && !generado.startsWith('{')) return { respuesta: generado.slice(0, 1500), proyecto: '', listo: false, materiales: [] };
     } catch {
       /* cuerpo que no es JSON: se informa abajo */
     }
@@ -156,9 +159,26 @@ const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGui
   return [];
 };
 
+/** Embudo y demanda sin proveedor. Va "en segundo plano" (sin await): nunca demora ni rompe la respuesta. */
+const registrarAnalitica = async (sid: string, lang: Lang, mensajes: MensajeChat[], proyecto: string, materiales: MaterialRecomendado[]) => {
+  const turnos = mensajes.filter((m) => m.role === 'user').length;
+  const eventos: Parameters<typeof registrar>[0] = [{ tipo: 'turn', sid, meta: { n: turnos, lang } }];
+  if (turnos === 1) eventos.push({ tipo: 'project_started', sid, meta: { lang, proyecto } });
+  if (materiales.length > 0) {
+    eventos.push({ tipo: 'list_generated', sid, meta: { proyecto, materiales: materiales.length, lang } });
+    for (const m of materiales) {
+      eventos.push({ tipo: 'material_listed', sid, meta: { material: m.busqueda, proveedores: m.proveedores.length } });
+      for (const prov of m.proveedores) eventos.push({ tipo: 'provider_impression', sid, providerId: prov.id, meta: { material: m.busqueda } });
+    }
+    await registrarSinProveedor(materiales.filter((m) => m.proveedores.length === 0).map((m) => m.busqueda), lang);
+  }
+  await registrar(eventos);
+};
+
 export const conversar = async (
   raw: unknown,
-  lang: Lang
+  lang: Lang,
+  sid = 'anonimo-sin-sesion'
 ): Promise<{ ok: true; datos: RespuestaVetasIa } | { ok: false; codigo: ErrorVetasIa }> => {
   if (!config.ai.apiKey) return { ok: false, codigo: 'no-configurado' };
   const mensajes = normalizarMensajes(raw);
@@ -178,6 +198,7 @@ export const conversar = async (
           }))
         )
       : [];
+    void registrarAnalitica(sid, lang, mensajes, salida.proyecto, materiales);
     return { ok: true, datos: { respuesta: salida.respuesta, materiales } };
   } catch (error) {
     console.error('Error en VETAS IA:', error);

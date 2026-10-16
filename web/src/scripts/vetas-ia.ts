@@ -13,6 +13,7 @@ interface Proveedor {
 }
 interface Material {
   nombre: string;
+  busqueda: string;
   nota: string;
   proveedores: Proveedor[];
 }
@@ -55,6 +56,14 @@ if (root && dataEl) {
   // scripts/contacto.ts). Si la sesión vence, el chat pide otra solo, sin que la persona haga nada.
   const w = window as WindowConRecaptcha;
   let sesion = '';
+  // Mismo id de sesión que usa VetasAnalytics (sessionStorage), para poder cruzar con el resto de la analítica
+  const sid = (() => {
+    try {
+      const guardado = sessionStorage.getItem('vetas_session_id');
+      if (guardado) return guardado;
+    } catch { /* sessionStorage bloqueado */ }
+    return `ia_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  })();
   let widget: number | null = null;
   let entregarToken: ((t: string) => void) | null = null;
   let fallarToken: ((e: Error) => void) | null = null;
@@ -117,7 +126,7 @@ if (root && dataEl) {
     fetch(`${data.api}/api/vetas-ia/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: historial, lang: data.lang, sesion }),
+      body: JSON.stringify({ messages: historial, lang: data.lang, sesion, sid }),
     });
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string) => {
@@ -148,7 +157,21 @@ if (root && dataEl) {
     return fila;
   };
 
-  const urlProveedor = (p: Proveedor) => p.externo ?? `${data.companyBase}/${p.id}${slugify(p.nombre) ? `-${slugify(p.nombre)}` : ''}`;
+  // Igual que la guía y el buscador: el parámetro "c" hace que la visita figure como llegada desde VETAS IA en las
+  // estadísticas del anunciante (ficha propia). Si la empresa no tiene ficha (SINDINAMICA), va directo a su sitio.
+  const urlProveedor = (p: Proveedor) =>
+    p.externo ??
+    `${data.companyBase}/${p.id}${slugify(p.nombre) ? `-${slugify(p.nombre)}` : ''}` +
+      `?c=VETASIA_CLICKS&utm_source=web&utm_medium=vetas_ia&utm_campaign=${encodeURIComponent(p.nombre)}`;
+
+  const avisarClic = (proveedor: number, material: string) => {
+    const cuerpo = JSON.stringify({ proveedor, material, sesion, sid });
+    const url = `${data.api}/api/vetas-ia/clic`;
+    // sendBeacon sobrevive a la navegación; si no está disponible, fetch con keepalive
+    if (!(navigator.sendBeacon && navigator.sendBeacon(url, new Blob([cuerpo], { type: 'application/json' })))) {
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cuerpo, keepalive: true }).catch(() => undefined);
+    }
+  };
 
   const dibujarMateriales = (materiales: Material[]) => {
     const caja = el('div', 'via-materials');
@@ -175,7 +198,9 @@ if (root && dataEl) {
             nombre.rel = 'noopener';
           }
           if (p.pais) nombre.append(el('span', 'via-provider-country', p.pais));
+          nombre.addEventListener('click', () => avisarClic(p.id, m.busqueda));
           const ir = el('a', 'via-provider-go', `${L.seeProvider} →`);
+          ir.addEventListener('click', () => avisarClic(p.id, m.busqueda));
           ir.href = nombre.href;
           ir.target = nombre.target;
           ir.rel = nombre.rel;

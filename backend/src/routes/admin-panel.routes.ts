@@ -17,6 +17,7 @@ import {
   actualizarNoticia,
   eliminarNoticia,
   conSubidaNoticia,
+  vetasIa,
 } from '../controllers/admin-panel.controller';
 
 const router = Router();
@@ -32,6 +33,7 @@ router.use(requireAdminSesion);
 router.get('/me', me);
 router.get('/estadisticas', estadisticas);
 router.get('/trafico', trafico);
+router.get('/vetas-ia', vetasIa);
 router.get('/accesos', accesos);
 router.post('/accesos', darAcceso);
 router.post('/accesos/:id', cambiarAccesoUsuario);

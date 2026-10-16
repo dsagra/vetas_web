@@ -44,6 +44,7 @@ const ORIGEN_POR_ACCION: Record<string, string> = {
   PRODUCTOS_CLICKS: 'home',
   LOGO_CLICKS: 'noticias',
   DIRDECO_CLICKS: 'guia',
+  VETASIA_CLICKS: 'vetas_ia',
 };
 
 const dataEl = document.getElementById('co-data');
