@@ -998,6 +998,12 @@ export const ABOUT_BASE: Record<Lang, string> = {
   br: '/br/quem-somos',
 };
 
+export const VETAS_IA_BASE: Record<Lang, string> = {
+  es: '/vetas-ia',
+  en: '/en/vetas-ai',
+  br: '/br/vetas-ia',
+};
+
 export const CONTACT_BASE: Record<Lang, string> = {
   es: '/contacto',
   en: '/en/contact',

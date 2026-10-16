@@ -61,6 +61,8 @@ interface Config {
    *  por palabra clave, sin llamar a ningún modelo). La key nunca se expone al frontend. */
   ai: {
     provider: string;
+    /** Endpoint compatible con OpenAI (por defecto Groq). */
+    baseUrl: string;
     apiKey: string | null;
     /** Modelo para extraer datos del texto libre. Configurable: no se hardcodea en el código. */
     model: string;
@@ -115,13 +117,14 @@ const config: Config = {
     controlEmail: process.env.NEWSLETTER_CONTROL_EMAIL || 'dsagra@gmail.com',
   },
   ai: {
-    provider: process.env.AI_PROVIDER || 'openai',
-    apiKey: process.env.AI_API_KEY || null,
-    model: process.env.AI_MODEL || '',
+    provider: process.env.AI_PROVIDER || 'groq',
+    baseUrl: (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
+    apiKey: process.env.AI_API_KEY || process.env.GROQ_API_KEY || null,
+    model: process.env.AI_MODEL || 'llama-3.1-8b-instant',
     dailyBudgetUsd: parseFloat(process.env.AI_DAILY_BUDGET_USD || '3'),
     maxMessageChars: parseInt(process.env.AI_MAX_MESSAGE_CHARS || '500', 10),
     maxTurnsPerProject: parseInt(process.env.AI_MAX_TURNS || '12', 10),
-    maxOutputTokens: parseInt(process.env.AI_MAX_OUTPUT_TOKENS || '300', 10),
+    maxOutputTokens: parseInt(process.env.AI_MAX_OUTPUT_TOKENS || '1200', 10),
     retentionDays: parseInt(process.env.AI_RETENTION_DAYS || '90', 10),
   },
 };

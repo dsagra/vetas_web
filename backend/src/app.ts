@@ -28,6 +28,7 @@ import suscripcionAdminRoutes from './routes/suscripcion-admin.routes';
 import anunciarRoutes from './routes/anunciar.routes';
 import usuarioAuthRoutes from './routes/usuario-auth.routes';
 import adminPanelRoutes from './routes/admin-panel.routes';
+import vetasIaRoutes from './routes/vetas-ia.routes';
 
 class App {
   public app: Application;
@@ -93,6 +94,7 @@ class App {
     this.app.use('/api/admin/panel', adminPanelRoutes);
     this.app.use('/api/anunciar', anunciarRoutes);
     this.app.use('/api/auth', usuarioAuthRoutes);
+    this.app.use('/api/vetas-ia', vetasIaRoutes);
 
     // Aquí irán las demás rutas
     // this.app.use('/api/empresas', empresaRoutes);

@@ -1,0 +1,161 @@
+/**
+ * VETAS IA: asistente que entrevista al visitante sobre su proyecto (ej. "quiero hacer un placard"), deduce
+ * qué materiales tiene que comprar y le recomienda proveedores de la guía.
+ *
+ * El modelo (Groq, API compatible con OpenAI) SOLO conversa y propone qué materiales buscar, siempre como
+ * JSON. Los proveedores salen de la base (buscarEmpresas): el modelo nunca nombra ni inventa empresas.
+ */
+import config from '../config/config';
+import { Lang } from '../types/search.types';
+import { EmpresaGuia } from '../types/guia.types';
+import { buscarEmpresas } from './guia.service';
+
+export interface MensajeChat {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface MaterialRecomendado {
+  nombre: string;
+  nota: string;
+  busqueda: string;
+  proveedores: EmpresaGuia[];
+}
+
+export interface RespuestaVetasIa {
+  respuesta: string;
+  materiales: MaterialRecomendado[];
+}
+
+export type ErrorVetasIa = 'no-configurado' | 'invalida' | 'servicio';
+
+const IDIOMA: Record<Lang, string> = { es: 'español rioplatense', en: 'English', br: 'português do Brasil' };
+const MAX_MATERIALES = 8;
+const PROVEEDORES_POR_MATERIAL = 3;
+
+const SISTEMA = (lang: Lang) => `Sos VETAS IA, el asistente de VETAS (la guía de proveedores de la industria de la madera y el mueble). Hablás de forma cálida, simple y cercana, como un buen asesor de corralón/carpintería que ayuda a alguien a resolver su proyecto. Respondé siempre en ${IDIOMA[lang]}.
+
+TU TRABAJO
+1. El visitante cuenta qué quiere hacer (un placard, una mesa, una deck, una cocina, etc.).
+2. Le hacés preguntas cortas, UNA por vez (máximo dos si están muy ligadas) para poder definir los materiales: medidas aproximadas, interior o exterior, material preferido (melamina, MDF, madera maciza), puertas (batientes o corredizas), presupuesto (económico, medio, premium), si ya tiene herramientas, etc. No hagas más de 4 o 5 preguntas en total: si ya tenés lo básico, avanzá.
+3. Cuando tengas información suficiente (o el visitante te pida avanzar), armás la lista de materiales a comprar y se la entregás. Sólo ahí "listo" es true.
+
+REGLAS
+- Mientras estés preguntando, "listo" es false y "materiales" es [].
+- No nombres empresas ni proveedores: el sistema los busca solo en la base de VETAS a partir de tu lista. Podés decir "abajo te muestro proveedores".
+- No des precios. Podés estimar cantidades de forma orientativa (ej. "unas 6 placas de melamina de 18 mm").
+- Si el mensaje no tiene que ver con muebles, madera, construcción o carpintería, explicá amablemente que sólo ayudás con eso.
+- Si el visitante cambia el proyecto o suma algo, ajustá la lista.
+
+FORMATO: respondé SIEMPRE y SOLO con un objeto JSON válido, sin texto fuera del JSON, con esta forma exacta:
+{
+  "respuesta": "tu mensaje al visitante (texto plano, sin markdown ni listas con símbolos; hasta 6 líneas)",
+  "listo": false,
+  "materiales": [
+    { "nombre": "nombre claro del material para mostrar", "nota": "cantidad o especificación orientativa, corta", "busqueda": "1 o 2 palabras en español para buscar proveedores" }
+  ]
+}
+Para "busqueda" usá palabras genéricas de rubro, en español y sin medidas, tal como las usaría un proveedor: "melamina", "tapacantos", "correderas", "bisagras", "herrajes", "tornillos", "adhesivos", "mdf", "barnices", "maderas", "puertas corredizas", "perfiles aluminio". Máximo ${MAX_MATERIALES} materiales, ordenados de lo más importante a lo accesorio.`;
+
+const limpio = (v: unknown): string => String(v ?? '').trim();
+
+/** Valida y recorta el historial que manda el frontend (no se confía en nada de lo que llega). */
+export const normalizarMensajes = (raw: unknown): MensajeChat[] | null => {
+  if (!Array.isArray(raw)) return null;
+  const max = config.ai.maxMessageChars;
+  const mensajes: MensajeChat[] = [];
+  for (const m of raw) {
+    if (!m || typeof m !== 'object') continue;
+    const content = limpio((m as { content?: unknown }).content).slice(0, max);
+    if (!content) continue;
+    mensajes.push({ role: (m as { role?: unknown }).role === 'assistant' ? 'assistant' : 'user', content });
+  }
+  const recientes = mensajes.slice(-(config.ai.maxTurnsPerProject * 2));
+  if (recientes.length === 0 || recientes[recientes.length - 1].role !== 'user') return null;
+  return recientes;
+};
+
+interface SalidaModelo {
+  respuesta: string;
+  listo: boolean;
+  materiales: { nombre: string; nota: string; busqueda: string }[];
+}
+
+const interpretar = (texto: string): SalidaModelo | null => {
+  let obj: unknown;
+  try {
+    obj = JSON.parse(texto);
+  } catch {
+    const m = texto.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      obj = JSON.parse(m[0]);
+    } catch {
+      return null;
+    }
+  }
+  if (!obj || typeof obj !== 'object') return null;
+  const o = obj as Record<string, unknown>;
+  const respuesta = limpio(o.respuesta).slice(0, 1500);
+  if (!respuesta) return null;
+  const materiales = (Array.isArray(o.materiales) ? o.materiales : [])
+    .map((m) => {
+      const x = (m ?? {}) as Record<string, unknown>;
+      return { nombre: limpio(x.nombre).slice(0, 80), nota: limpio(x.nota).slice(0, 140), busqueda: limpio(x.busqueda).slice(0, 60) };
+    })
+    .filter((m) => m.nombre && m.busqueda)
+    .slice(0, MAX_MATERIALES);
+  return { respuesta, listo: o.listo === true && materiales.length > 0, materiales };
+};
+
+const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<SalidaModelo> => {
+  const res = await fetch(`${config.ai.baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.ai.apiKey}` },
+    body: JSON.stringify({
+      model: config.ai.model,
+      temperature: 0.3,
+      max_tokens: config.ai.maxOutputTokens,
+      response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: SISTEMA(lang) }, ...mensajes],
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`El modelo respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const salida = interpretar(data.choices?.[0]?.message?.content ?? '');
+  if (!salida) throw new Error('El modelo devolvió una respuesta que no se pudo interpretar');
+  return salida;
+};
+
+/** Busca proveedores con la frase completa y, si no hay, palabra por palabra (la búsqueda exige todas). */
+const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGuia[]> => {
+  const intentos = [busqueda, ...busqueda.split(/\s+/).filter((w) => w.length > 3)];
+  for (const q of [...new Set(intentos)]) {
+    const { empresas } = await buscarEmpresas(q, lang, { page: 1, limit: PROVEEDORES_POR_MATERIAL });
+    if (empresas.length > 0) return empresas;
+  }
+  return [];
+};
+
+export const conversar = async (
+  raw: unknown,
+  lang: Lang
+): Promise<{ ok: true; datos: RespuestaVetasIa } | { ok: false; codigo: ErrorVetasIa }> => {
+  if (!config.ai.apiKey) return { ok: false, codigo: 'no-configurado' };
+  const mensajes = normalizarMensajes(raw);
+  if (!mensajes) return { ok: false, codigo: 'invalida' };
+
+  try {
+    const salida = await llamarModelo(mensajes, lang);
+    const materiales: MaterialRecomendado[] = salida.listo
+      ? await Promise.all(
+          salida.materiales.map(async (m) => ({ ...m, proveedores: await proveedoresPara(m.busqueda, lang) }))
+        )
+      : [];
+    return { ok: true, datos: { respuesta: salida.respuesta, materiales } };
+  } catch (error) {
+    console.error('Error en VETAS IA:', error);
+    return { ok: false, codigo: 'servicio' };
+  }
+};
