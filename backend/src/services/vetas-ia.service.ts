@@ -8,7 +8,7 @@
 import config from '../config/config';
 import { Lang } from '../types/search.types';
 import { EmpresaGuia } from '../types/guia.types';
-import { buscarEmpresas } from './guia.service';
+import { buscarCategorias, buscarEmpresas, listarResultados } from './guia.service';
 import { registrar, registrarSinProveedor } from './vetas-ia-analytics.service';
 
 export interface MensajeChat {
@@ -57,7 +57,7 @@ FORMATO: respondé SIEMPRE y SOLO con un objeto JSON válido, sin texto fuera de
     { "nombre": "nombre claro del material para mostrar", "nota": "cantidad o especificación orientativa, corta", "busqueda": "1 o 2 palabras en español para buscar proveedores" }
   ]
 }
-Para "busqueda" usá palabras genéricas de rubro, en español y sin medidas, tal como las usaría un proveedor: "melamina", "tapacantos", "correderas", "bisagras", "herrajes", "tornillos", "adhesivos", "mdf", "barnices", "maderas", "puertas corredizas", "perfiles aluminio". Máximo ${MAX_MATERIALES} materiales, ordenados de lo más importante a lo accesorio.`;
+Para "busqueda" usá UNA palabra genérica de rubro (dos solo si hace falta), en español, sin medidas ni espesores ni cantidades, tal como la usaría un proveedor en su catálogo (por ejemplo "mdf" y no "placas de mdf de 18 mm"): "melamina", "tapacantos", "correderas", "bisagras", "herrajes", "tornillos", "adhesivos", "mdf", "barnices", "maderas", "puertas corredizas", "perfiles aluminio". Máximo ${MAX_MATERIALES} materiales, ordenados de lo más importante a lo accesorio.`;
 
 const limpio = (v: unknown): string => String(v ?? '').trim();
 
@@ -149,12 +149,31 @@ const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<Salida
   return salida;
 };
 
-/** Busca proveedores con la frase completa y, si no hay, palabra por palabra (la búsqueda exige todas). */
+const RELLENO = new Set(['para', 'con', 'sin', 'del', 'los', 'las', 'una', 'uno', 'por', 'que', 'tipo']);
+
+/**
+ * Busca proveedores en tres pasos, del más al menos específico:
+ *  1. la frase completa (el buscador exige todas las palabras);
+ *  2. cada palabra suelta, sin descartar las cortas: "mdf" tiene 3 letras;
+ *  3. las categorías de la guía cuyo nombre contiene la frase o una palabra, con las empresas anotadas en ellas
+ *     (cubre materiales que ningún proveedor menciona con esas palabras exactas en su texto).
+ */
 const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGuia[]> => {
-  const intentos = [busqueda, ...busqueda.split(/\s+/).filter((w) => w.length > 3)];
-  for (const q of [...new Set(intentos)]) {
+  const palabras = busqueda
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !RELLENO.has(w));
+  const intentos = [...new Set([busqueda, ...palabras])];
+
+  for (const q of intentos) {
     const { empresas } = await buscarEmpresas(q, lang, { page: 1, limit: PROVEEDORES_POR_MATERIAL });
     if (empresas.length > 0) return empresas;
+  }
+  for (const q of intentos) {
+    for (const cat of await buscarCategorias(q, lang, 2)) {
+      const r = await listarResultados(cat.id, lang, { page: 1, limit: PROVEEDORES_POR_MATERIAL });
+      if (r && r.empresas.length > 0) return r.empresas;
+    }
   }
   return [];
 };
