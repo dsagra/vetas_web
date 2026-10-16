@@ -202,7 +202,7 @@ const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGui
   sortear(await candidatasPara(busqueda, lang), PROVEEDORES_POR_MATERIAL);
 
 /** Embudo y demanda sin proveedor. Va "en segundo plano" (sin await): nunca demora ni rompe la respuesta. */
-const registrarAnalitica = async (sid: string, lang: Lang, mensajes: MensajeChat[], proyecto: string, materiales: MaterialRecomendado[]) => {
+const registrarAnalitica = async (sid: string, uid: number | null, lang: Lang, mensajes: MensajeChat[], proyecto: string, materiales: MaterialRecomendado[]) => {
   const turnos = mensajes.filter((m) => m.role === 'user').length;
   const eventos: Parameters<typeof registrar>[0] = [{ tipo: 'turn', sid, meta: { n: turnos, lang } }];
   if (turnos === 1) eventos.push({ tipo: 'project_started', sid, meta: { lang, proyecto } });
@@ -214,13 +214,15 @@ const registrarAnalitica = async (sid: string, lang: Lang, mensajes: MensajeChat
     }
     await registrarSinProveedor(materiales.filter((m) => m.proveedores.length === 0).map((m) => m.busqueda), lang);
   }
-  await registrar(eventos);
+  // Quién fue (SITIO_USUARIOS.ID): permite contar usuarios distintos y, más adelante, avisarles a los proveedores
+  await registrar(eventos.map((e) => ({ ...e, meta: { ...e.meta, uid } })));
 };
 
 export const conversar = async (
   raw: unknown,
   lang: Lang,
-  sid = 'anonimo-sin-sesion'
+  sid = 'anonimo-sin-sesion',
+  uid: number | null = null
 ): Promise<{ ok: true; datos: RespuestaVetasIa } | { ok: false; codigo: ErrorVetasIa }> => {
   if (!config.ai.apiKey) return { ok: false, codigo: 'no-configurado' };
   const mensajes = normalizarMensajes(raw);
@@ -240,7 +242,7 @@ export const conversar = async (
           }))
         )
       : [];
-    void registrarAnalitica(sid, lang, mensajes, salida.proyecto, materiales);
+    void registrarAnalitica(sid, uid, lang, mensajes, salida.proyecto, materiales);
     return { ok: true, datos: { respuesta: salida.respuesta, materiales } };
   } catch (error) {
     console.error('Error en VETAS IA:', error);

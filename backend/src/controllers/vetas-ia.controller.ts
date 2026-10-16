@@ -16,7 +16,14 @@ export const chat = async (req: Request, res: Response) => {
   res.set('Cache-Control', 'no-store');
 
   // Cada turno gasta cuota del modelo: tope por IP por hora y por día
-  if (!permitir(`vetas-ia:h:${ip}`, 40, 3_600_000) || !permitir(`vetas-ia:d:${ip}`, 150, 86_400_000)) {
+  // Tope por cuenta (además del de IP): una cuenta no puede gastar la cuota del modelo desde muchas IPs
+  const uid = req.usuario!.id;
+  if (
+    !permitir(`vetas-ia:h:${ip}`, 40, 3_600_000) ||
+    !permitir(`vetas-ia:d:${ip}`, 150, 86_400_000) ||
+    !permitir(`vetas-ia:uh:${uid}`, 40, 3_600_000) ||
+    !permitir(`vetas-ia:ud:${uid}`, 150, 86_400_000)
+  ) {
     return res.status(429).json(errorResponse('Llegaste al límite de consultas por ahora. Probá de nuevo más tarde.'));
   }
 
@@ -26,7 +33,7 @@ export const chat = async (req: Request, res: Response) => {
     return res.status(503).json({ ...errorResponse('VETAS IA alcanzó su límite de hoy.'), codigo: 'limite-diario' });
   }
 
-  const r = await conversar(b.messages, parseLang(b.lang), sidValido(b.sid, `ip-${ip}`));
+  const r = await conversar(b.messages, parseLang(b.lang), sidValido(b.sid, `ip-${ip}`), uid);
   if (r.ok) return res.json(successResponse(r.datos));
 
   if (r.codigo === 'no-configurado') {
@@ -65,6 +72,6 @@ export const clic = async (req: Request, res: Response) => {
   if (!sesionValida(b.sesion) || !Number.isInteger(proveedor) || proveedor <= 0) return res.status(204).end();
   if (!permitir(`vetas-ia:c:${ip}`, 60, 3_600_000)) return res.status(204).end();
   const material = typeof b.material === 'string' ? b.material.slice(0, 60) : '';
-  await registrar([{ tipo: 'provider_click', sid: sidValido(b.sid, `ip-${ip}`), providerId: proveedor, meta: { material } }]);
+  await registrar([{ tipo: 'provider_click', sid: sidValido(b.sid, `ip-${ip}`), providerId: proveedor, meta: { material, uid: req.usuario!.id } }]);
   return res.status(204).end();
 };

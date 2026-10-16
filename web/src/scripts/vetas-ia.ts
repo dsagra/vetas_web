@@ -108,6 +108,7 @@ if (root && dataEl) {
       const token = await pedirToken();
       const res = await fetch(`${data.api}/api/vetas-ia/sesion`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       });
@@ -115,6 +116,11 @@ if (root && dataEl) {
       if (res.ok && json.success) {
         sesion = json.data.sesion;
         return null;
+      }
+      if (res.status === 401) {
+        // La sesión de la cuenta de VETAS venció: al recargar vuelve a pedirse el ingreso con Google
+        window.location.reload();
+        return L.errorGeneric;
       }
       return res.status === 422 ? L.errorCaptcha : res.status === 429 ? L.errorTooMany : res.status === 503 ? L.errorUnavailable : L.errorGeneric;
     } catch {
@@ -125,6 +131,7 @@ if (root && dataEl) {
   const pedirTurno = (): Promise<Response> =>
     fetch(`${data.api}/api/vetas-ia/chat`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: historial, lang: data.lang, sesion, sid }),
     });
@@ -169,7 +176,7 @@ if (root && dataEl) {
     const url = `${data.api}/api/vetas-ia/clic`;
     // sendBeacon sobrevive a la navegación; si no está disponible, fetch con keepalive
     if (!(navigator.sendBeacon && navigator.sendBeacon(url, new Blob([cuerpo], { type: 'application/json' })))) {
-      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cuerpo, keepalive: true }).catch(() => undefined);
+      fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: cuerpo, keepalive: true }).catch(() => undefined);
     }
   };
 
@@ -245,7 +252,13 @@ if (root && dataEl) {
       }
       let res = await pedirTurno();
       if (res.status === 401) {
-        // Sesión vencida: se abre otra y se reintenta el mismo turno una vez
+        const motivo = await res.clone().json().catch(() => ({}));
+        if (motivo?.codigo !== 'sesion') {
+          // No es el reCAPTCHA sino la cuenta: la sesión de VETAS venció. Al recargar se vuelve a pedir el ingreso.
+          window.location.reload();
+          return;
+        }
+        // Sesión del chat vencida: se abre otra y se reintenta el mismo turno una vez
         sesion = '';
         const falla = await abrirSesion();
         if (falla) {
@@ -299,5 +312,17 @@ if (root && dataEl) {
   // Se carga apenas la persona interactúa, para que el primer mensaje no espere la descarga del script
   input.addEventListener('focus', () => void cargarRecaptcha().catch(() => undefined), { once: true });
   reiniciar.addEventListener('click', empezar);
-  empezar();
+
+  // VETAS IA es solo para usuarios registrados: el chat está oculto hasta confirmar la sesión (GET /api/auth/me).
+  // A quien no la tiene le aparece, en su lugar, el pedido de registro con Google (RegistroCta.astro).
+  fetch(`${data.api}/api/auth/me`, { credentials: 'include', cache: 'no-store' })
+    .then((r) => r.json())
+    .then((json) => {
+      if (!json?.data) return;
+      root.hidden = false;
+      empezar();
+    })
+    .catch(() => {
+      /* sin poder verificar la sesión no se muestra el chat; el backend igual exige la cuenta */
+    });
 }

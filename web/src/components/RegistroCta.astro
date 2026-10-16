@@ -7,8 +7,10 @@ import type { Lang } from '../lib/i18n';
 interface Props {
   lang: Lang;
   origen: string;
+  /** Textos propios para pedir el registro desde una función puntual (ej. VETAS IA); si faltan, se usan los generales */
+  textos?: { titulo: string; bajada: string; beneficios: string[]; nota: string };
 }
-const { lang, origen } = Astro.props;
+const { lang, origen, textos } = Astro.props;
 
 const apiOrigin = (process.env.API_PUBLIC_ORIGIN ?? '').replace(/\/$/, '');
 const googleClientId = process.env.GOOGLE_CLIENT_ID ?? import.meta.env.GOOGLE_CLIENT_ID ?? '';
@@ -51,7 +53,7 @@ const TEXTOS: Record<Lang, { titulo: string; bajada: string; beneficios: string[
     nota: 'Entre com o Google em um clique. É grátis.',
   },
 };
-const t = TEXTOS[lang];
+const t = textos ?? TEXTOS[lang];
 const data = { api: apiOrigin, googleClientId, lang };
 ---
 <section class="reg-cta" data-origen={origen} hidden aria-labelledby={`reg-cta-titulo-${origen}`}>

@@ -44,7 +44,7 @@ import '../../styles/admin.css';
   <script>
     interface Datos {
       dias: number;
-      totales: { conversaciones: number; mensajes: number; listas: number; proveedoresMostrados: number; clics: number };
+      totales: { usuarios: number; conversaciones: number; mensajes: number; listas: number; proveedoresMostrados: number; clics: number };
       porDia: { fecha: string; conversaciones: number; listas: number; clics: number }[];
       proyectos: { nombre: string; cantidad: number }[];
       materiales: { nombre: string; veces: number; sinProveedor: number }[];
@@ -71,6 +71,7 @@ import '../../styles/admin.css';
       const kpi = (valor: string, etiqueta: string, nota = '') =>
         `<div class="anun-metrica"><span class="anun-metrica-valor">${valor}</span><span class="anun-metrica-label">${etiqueta}${nota ? ` · ${nota}` : ''}</span></div>`;
       $('kpis').innerHTML = [
+        kpi(numero(t.usuarios), 'Usuarios distintos'),
         kpi(numero(t.conversaciones), 'Conversaciones'),
         kpi(numero(t.mensajes), 'Mensajes', t.conversaciones ? `${(t.mensajes / t.conversaciones).toLocaleString('es-AR', { maximumFractionDigits: 1 })} por conversación` : ''),
         kpi(numero(t.listas), 'Listas de materiales', `${pct(t.listas, t.conversaciones)} de las conversaciones`),

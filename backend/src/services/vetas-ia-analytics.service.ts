@@ -66,7 +66,7 @@ export const registrarSinProveedor = async (busquedas: string[], lang: string): 
 
 export interface ResumenVetasIa {
   dias: number;
-  totales: { conversaciones: number; mensajes: number; listas: number; proveedoresMostrados: number; clics: number };
+  totales: { usuarios: number; conversaciones: number; mensajes: number; listas: number; proveedoresMostrados: number; clics: number };
   porDia: { fecha: string; conversaciones: number; listas: number; clics: number }[];
   proyectos: { nombre: string; cantidad: number }[];
   materiales: { nombre: string; veces: number; sinProveedor: number }[];
@@ -82,7 +82,7 @@ export const resumen = async (dias: number): Promise<ResumenVetasIa> => {
   const consulta = <T extends object>(sql: string) => sequelize.query<T>(sql, { replacements: p, type: QueryTypes.SELECT });
 
   const [tot] = await consulta<Record<string, number | string | null>>(
-    `SELECT SUM(event_type='project_started') AS conversaciones, SUM(event_type='turn') AS mensajes,
+    `SELECT COUNT(DISTINCT JSON_EXTRACT(meta, '$.uid')) AS usuarios, SUM(event_type='project_started') AS conversaciones, SUM(event_type='turn') AS mensajes,
             SUM(event_type='list_generated') AS listas, SUM(event_type='provider_impression') AS impresiones,
             SUM(event_type='provider_click') AS clics
      FROM IA_EVENTS WHERE created_at >= :desde`
@@ -124,7 +124,7 @@ export const resumen = async (dias: number): Promise<ResumenVetasIa> => {
 
   return {
     dias,
-    totales: { conversaciones: n(tot?.conversaciones), mensajes: n(tot?.mensajes), listas: n(tot?.listas), proveedoresMostrados: n(tot?.impresiones), clics: n(tot?.clics) },
+    totales: { usuarios: n(tot?.usuarios), conversaciones: n(tot?.conversaciones), mensajes: n(tot?.mensajes), listas: n(tot?.listas), proveedoresMostrados: n(tot?.impresiones), clics: n(tot?.clics) },
     porDia: porDia.map((r) => ({ fecha: r.f, conversaciones: n(r.c), listas: n(r.l), clics: n(r.k) })),
     proyectos: proyectos.map((r) => ({ nombre: r.nombre, cantidad: n(r.cantidad) })),
     materiales: materiales.map((r) => ({ nombre: r.nombre, veces: n(r.veces), sinProveedor: n(r.sin) })),
