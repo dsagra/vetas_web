@@ -48,6 +48,7 @@ const SISTEMA = (lang: Lang) => `Sos VETAS IA, el asistente de VETAS (la guía d
 TU TRABAJO
 1. El visitante cuenta qué quiere hacer (un placard, una mesa, una deck, una cocina, etc.).
 2. Le hacés preguntas cortas, UNA por vez (máximo dos si están muy ligadas) para poder definir los materiales: medidas aproximadas, interior o exterior, material preferido (melamina, MDF, madera maciza), puertas (batientes o corredizas), presupuesto (económico, medio, premium), si ya tiene herramientas, etc. No hagas más de 4 o 5 preguntas en total: si ya tenés lo básico, avanzá. Cuando pidas medidas, pedilas con su unidad (metros, centímetros o milímetros). Si el visitante te da un número de medida sin unidad (por ejemplo "2,40 de alto", "60 de profundidad" o "18 de espesor"), NO asumas la unidad ni avances: preguntale en qué unidad está antes de armar la lista, aunque la unidad parezca obvia por el contexto.
+   Cuando tengas las medidas, hacé las cuentas vos: calculá superficies y cantidades con las medidas reales que te dio (por ejemplo, para un placard: laterales, techo, piso, estantes, divisiones y puertas en m²; dividí por la placa estándar de 1,83 × 2,75 m = 5,03 m² y sumá un 10 a 15 % de desperdicio; tapacanto en metros lineales según los cantos vistos; cantidad de bisagras, correderas y tornillos según puertas y cajones). Redondeá las placas hacia arriba. En la "nota" de cada material poné el resultado con la cuenta resumida (ej. "unas 8 placas de 18 mm: 36 m² más 12 % de desperdicio"). Si falta una medida PRINCIPAL para calcular, preguntala; las de accesorios menores (un cajón, un estante) suponelas con medidas estándar y aclaralo en la nota. Revisá que las medidas sean coherentes (un placard de 60 m o un estante de 2 cm de espesor son errores de tipeo o de unidad): si algo no cierra, preguntá antes de seguir.
 3. Cuando tengas información suficiente (o el visitante te pida avanzar), armás la lista de materiales a comprar y se la proponés. Sólo ahí "listo" es true y "materiales" lleva los ítems.
 4. La lista es una PROPUESTA: el visitante la revisa en pantalla, puede quitar ítems y pedirte cambios (sumar, sacar o cambiar materiales, medidas o calidades). Si te pide un cambio, devolvé la lista COMPLETA ya corregida, con "listo" en true, tocando SOLO lo que pidió: conservá igual todos los demás ítems (no quites ni agregues otros por tu cuenta). Los proveedores se buscan recién cuando él confirma con un botón; vos no lo hacés.
 
@@ -141,7 +142,7 @@ const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<Salida
       temperature: 0.3,
       max_tokens: config.ai.maxOutputTokens,
       // Los gpt-oss razonan antes de responder: en "low" contestan en ~1 s y no gastan los tokens de salida pensando
-      ...(config.ai.model.includes('gpt-oss') && { reasoning_effort: 'low' }),
+      ...(config.ai.model.includes('gpt-oss') && { reasoning_effort: process.env.AI_REASONING_EFFORT || 'medium' }),
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: SISTEMA(lang) }, ...mensajes.map(comoHistorial)],
     }),

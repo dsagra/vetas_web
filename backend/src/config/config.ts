@@ -124,7 +124,7 @@ const config: Config = {
     dailyMaxRequests: parseInt(process.env.AI_DAILY_MAX_REQUESTS || '3000', 10),
     maxMessageChars: parseInt(process.env.AI_MAX_MESSAGE_CHARS || '500', 10),
     maxTurnsPerProject: parseInt(process.env.AI_MAX_TURNS || '12', 10),
-    maxOutputTokens: parseInt(process.env.AI_MAX_OUTPUT_TOKENS || '1200', 10),
+    maxOutputTokens: parseInt(process.env.AI_MAX_OUTPUT_TOKENS || '2500', 10),
     retentionDays: parseInt(process.env.AI_RETENTION_DAYS || '90', 10),
   },
 };
