@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { conversar } from '../services/vetas-ia.service';
+import { buscarProveedoresDeLista, conversar } from '../services/vetas-ia.service';
 import { registrar, sidValido } from '../services/vetas-ia-analytics.service';
 import { abrirSesion, reservarConsultaDelDia, sesionValida } from '../services/vetas-ia-acceso.service';
 import { clientIp } from '../utils/request';
@@ -42,6 +42,25 @@ export const chat = async (req: Request, res: Response) => {
   }
   if (r.codigo === 'invalida') return res.status(400).json({ ...errorResponse('Mensaje inválido.'), codigo: r.codigo });
   return res.status(502).json({ ...errorResponse('No pude responder ahora. Probá de nuevo en un momento.'), codigo: r.codigo });
+};
+
+/** POST /api/vetas-ia/proveedores {materiales:[{nombre,nota,busqueda}], lang, sesion, sid} — busca proveedores para la lista que el visitante confirmó */
+export const proveedores = async (req: Request, res: Response) => {
+  const b = req.body ?? {};
+  const ip = clientIp(req);
+  const uid = req.usuario!.id;
+  res.set('Cache-Control', 'no-store');
+
+  // No usa el modelo (no gasta cuota de IA), pero sí consultas a la base: tope propio por IP y por cuenta
+  if (!permitir(`vetas-ia:ph:${ip}`, 40, 3_600_000) || !permitir(`vetas-ia:puh:${uid}`, 40, 3_600_000)) {
+    return res.status(429).json(errorResponse('Llegaste al límite de consultas por ahora. Probá de nuevo más tarde.'));
+  }
+  if (!sesionValida(b.sesion)) return res.status(401).json({ ...errorResponse('Sesión vencida.'), codigo: 'sesion' });
+
+  const r = await buscarProveedoresDeLista(b.materiales, parseLang(b.lang), sidValido(b.sid, `ip-${ip}`), uid);
+  if (r.ok) return res.json(successResponse(r.datos));
+  if (r.codigo === 'invalida') return res.status(400).json({ ...errorResponse('Lista inválida.'), codigo: r.codigo });
+  return res.status(502).json({ ...errorResponse('No pude buscar proveedores ahora. Probá de nuevo en un momento.'), codigo: r.codigo });
 };
 
 /** POST /api/vetas-ia/sesion {token} — canjea un reCAPTCHA invisible por una sesión del chat (dura 2 horas) */

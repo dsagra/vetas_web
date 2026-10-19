@@ -11,15 +11,19 @@ interface Proveedor {
   logo: string;
   externo: string | null;
 }
-interface Material {
+interface Propuesto {
   nombre: string;
   busqueda: string;
   nota: string;
+}
+interface Material extends Propuesto {
   proveedores: Proveedor[];
 }
 interface Mensaje {
   role: 'user' | 'assistant';
   content: string;
+  /** Lista que propuso el asistente en ese turno (se reenvía para que un pedido de cambio conserve el resto) */
+  materiales?: Propuesto[];
 }
 interface Data {
   lang: 'es' | 'en' | 'br';
@@ -51,6 +55,9 @@ if (root && dataEl) {
 
   let historial: Mensaje[] = [];
   let ocupado = false;
+  // Lista propuesta que el visitante todavía puede corregir; y lo que ya quitó a mano, para avisárselo al modelo
+  let propuesta: { caja: HTMLElement; items: Propuesto[] } | null = null;
+  let quitados: string[] = [];
 
   // reCAPTCHA invisible: se resuelve una vez y el backend lo cambia por una sesión de 2 horas (mismo patrón que
   // scripts/contacto.ts). Si la sesión vence, el chat pide otra solo, sin que la persona haga nada.
@@ -128,13 +135,39 @@ if (root && dataEl) {
     }
   };
 
-  const pedirTurno = (): Promise<Response> =>
-    fetch(`${data.api}/api/vetas-ia/chat`, {
+  const pedir = (ruta: string, cuerpo: Record<string, unknown>): Promise<Response> =>
+    fetch(`${data.api}/api/vetas-ia/${ruta}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: historial, lang: data.lang, sesion, sid }),
+      body: JSON.stringify({ ...cuerpo, lang: data.lang, sesion, sid }),
     });
+
+  /** Hace la llamada abriendo la sesión del chat si hace falta y reintentando una vez si venció. Devuelve la respuesta
+   *  o el texto de error a mostrar (null si la página se está recargando por haber vencido la cuenta). */
+  const conSesion = async (llamada: () => Promise<Response>): Promise<{ res: Response } | { error: string | null }> => {
+    if (!sesion) {
+      const falla = await abrirSesion();
+      if (falla) return { error: falla };
+    }
+    let res = await llamada();
+    if (res.status === 401) {
+      const motivo = await res.clone().json().catch(() => ({}));
+      if (motivo?.codigo !== 'sesion') {
+        // No es el reCAPTCHA sino la cuenta: la sesión de VETAS venció. Al recargar se vuelve a pedir el ingreso.
+        window.location.reload();
+        return { error: null };
+      }
+      // Sesión del chat vencida: se abre otra y se reintenta una vez
+      sesion = '';
+      const falla = await abrirSesion();
+      if (falla) return { error: falla };
+      res = await llamada();
+    }
+    return { res };
+  };
+
+  const textoDeError = (status: number) => (status === 429 ? L.errorTooMany : status === 503 ? L.errorUnavailable : L.errorGeneric);
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string) => {
     const e = document.createElement(tag);
@@ -228,6 +261,87 @@ if (root && dataEl) {
     input.disabled = si;
     boton.disabled = si;
     boton.textContent = si ? L.sending : L.send;
+    const confirmarBtn = propuesta?.caja.querySelector<HTMLButtonElement>('.via-proposal-confirm');
+    if (confirmarBtn) confirmarBtn.disabled = si || (propuesta?.items.length ?? 0) === 0;
+  };
+
+  /** La lista anterior deja de ser editable (se confirmó, o llegó una nueva). */
+  const cerrarPropuesta = () => {
+    propuesta?.caja.classList.add('is-closed');
+    propuesta = null;
+  };
+
+  const dibujarPropuesta = (materiales: Propuesto[]) => {
+    cerrarPropuesta();
+    quitados = [];
+    const caja = el('div', 'via-proposal');
+    caja.append(el('h2', undefined, L.proposalTitle));
+    const lista = el('ul', 'via-proposal-list');
+    const items = [...materiales];
+    const confirmarBtn = el('button', 'via-proposal-confirm', L.confirm);
+    confirmarBtn.type = 'button';
+
+    for (const m of materiales) {
+      const li = el('li', 'via-proposal-item');
+      const texto = el('div', 'via-proposal-text');
+      texto.append(el('strong', undefined, m.nombre));
+      if (m.nota) texto.append(el('span', undefined, m.nota));
+      const quitar = el('button', 'via-proposal-remove', '✕');
+      quitar.type = 'button';
+      quitar.title = L.removeItem;
+      quitar.setAttribute('aria-label', `${L.removeItem}: ${m.nombre}`);
+      quitar.addEventListener('click', () => {
+        const i = items.indexOf(m);
+        if (i >= 0) items.splice(i, 1);
+        quitados.push(m.nombre);
+        li.remove();
+        confirmarBtn.disabled = ocupado || items.length === 0;
+      });
+      li.append(texto, quitar);
+      lista.append(li);
+    }
+    caja.append(lista, el('p', 'via-proposal-hint', L.proposalHint), confirmarBtn);
+    confirmarBtn.addEventListener('click', () => void confirmar());
+    log.append(caja);
+    propuesta = { caja, items };
+    bajar();
+  };
+
+  /** Segundo paso: con la lista ya revisada, busca los proveedores. No pasa por el modelo. */
+  const confirmar = async () => {
+    if (!propuesta || ocupado || propuesta.items.length === 0) return;
+    const items = [...propuesta.items];
+    cerrarPropuesta();
+    quitados = [];
+    burbuja('user', L.confirmUser);
+    historial.push({ role: 'user', content: `${L.confirmUser} (${items.map((m) => m.nombre).join('; ')})` });
+    bloquear(true);
+    const escribiendo = burbuja('assistant', L.sending, 'is-typing');
+    try {
+      const r = await conSesion(() => pedir('proveedores', { materiales: items.map(({ nombre, nota, busqueda }) => ({ nombre, nota, busqueda })) }));
+      escribiendo.remove();
+      if (!('res' in r)) {
+        historial.pop();
+        if (r.error) burbuja('assistant', r.error, 'is-error');
+        return;
+      }
+      const json = await r.res.json().catch(() => ({}));
+      if (!r.res.ok || !json.success) {
+        historial.pop();
+        burbuja('assistant', textoDeError(r.res.status), 'is-error');
+        return;
+      }
+      historial.push({ role: 'assistant', content: L.providersIntro });
+      burbuja('assistant', L.providersIntro);
+      dibujarMateriales((json.data as { materiales: Material[] }).materiales);
+    } catch {
+      escribiendo.remove();
+      historial.pop();
+      burbuja('assistant', L.errorGeneric, 'is-error');
+    } finally {
+      bloquear(false);
+      input.focus();
+    }
   };
 
   const enviar = async (texto: string) => {
@@ -236,50 +350,31 @@ if (root && dataEl) {
     chips.hidden = true;
     reiniciar.hidden = false;
     burbuja('user', t);
-    historial.push({ role: 'user', content: t });
+    // Si quitó ítems a mano, el modelo no lo sabe: se le avisa junto con el mensaje (sin mostrarlo en pantalla)
+    const aviso = quitados.length > 0 ? ` (Quité de la lista: ${quitados.join(', ')})` : '';
+    historial.push({ role: 'user', content: t + aviso });
     input.value = '';
     bloquear(true);
     const escribiendo = burbuja('assistant', L.sending, 'is-typing');
     try {
-      if (!sesion) {
-        const falla = await abrirSesion();
-        if (falla) {
-          escribiendo.remove();
-          historial.pop();
-          burbuja('assistant', falla, 'is-error');
-          return;
-        }
-      }
-      let res = await pedirTurno();
-      if (res.status === 401) {
-        const motivo = await res.clone().json().catch(() => ({}));
-        if (motivo?.codigo !== 'sesion') {
-          // No es el reCAPTCHA sino la cuenta: la sesión de VETAS venció. Al recargar se vuelve a pedir el ingreso.
-          window.location.reload();
-          return;
-        }
-        // Sesión del chat vencida: se abre otra y se reintenta el mismo turno una vez
-        sesion = '';
-        const falla = await abrirSesion();
-        if (falla) {
-          escribiendo.remove();
-          historial.pop();
-          burbuja('assistant', falla, 'is-error');
-          return;
-        }
-        res = await pedirTurno();
-      }
-      const json = await res.json().catch(() => ({}));
-      escribiendo.remove();
-      if (!res.ok || !json.success) {
+      const r = await conSesion(() => pedir('chat', { messages: historial }));
+      if (!('res' in r)) {
+        escribiendo.remove();
         historial.pop();
-        const msg = res.status === 429 ? L.errorTooMany : res.status === 503 ? L.errorUnavailable : L.errorGeneric;
-        burbuja('assistant', msg, 'is-error');
+        if (r.error) burbuja('assistant', r.error, 'is-error');
+        return;
+      }
+      const json = await r.res.json().catch(() => ({}));
+      escribiendo.remove();
+      if (!r.res.ok || !json.success) {
+        historial.pop();
+        burbuja('assistant', textoDeError(r.res.status), 'is-error');
       } else {
-        const { respuesta, materiales } = json.data as { respuesta: string; materiales: Material[] };
-        historial.push({ role: 'assistant', content: respuesta });
+        const { respuesta, materiales } = json.data as { respuesta: string; materiales: Propuesto[] };
+        historial.push({ role: 'assistant', content: respuesta, ...(materiales.length > 0 && { materiales }) });
         burbuja('assistant', respuesta);
-        if (materiales.length > 0) dibujarMateriales(materiales);
+        if (materiales.length > 0) dibujarPropuesta(materiales);
+        else quitados = []; // ya se le avisó al modelo
       }
     } catch {
       escribiendo.remove();
@@ -293,6 +388,8 @@ if (root && dataEl) {
 
   const empezar = () => {
     historial = [];
+    propuesta = null;
+    quitados = [];
     log.replaceChildren();
     burbuja('assistant', L.hello);
     chips.hidden = false;

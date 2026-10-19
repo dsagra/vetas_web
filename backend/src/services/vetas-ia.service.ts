@@ -14,18 +14,25 @@ import { registrar, registrarSinProveedor } from './vetas-ia-analytics.service';
 export interface MensajeChat {
   role: 'user' | 'assistant';
   content: string;
+  /** Lista que propuso el asistente en ese turno: se le reenvía para que, al pedirle un cambio, conserve el resto */
+  materiales?: MaterialPropuesto[];
 }
 
-export interface MaterialRecomendado {
+/** Material propuesto por el modelo: el visitante lo revisa y recién al confirmarlo se buscan proveedores. */
+export interface MaterialPropuesto {
   nombre: string;
   nota: string;
   busqueda: string;
+}
+
+export interface MaterialRecomendado extends MaterialPropuesto {
   proveedores: EmpresaGuia[];
 }
 
 export interface RespuestaVetasIa {
   respuesta: string;
-  materiales: MaterialRecomendado[];
+  /** Lista propuesta (vacía mientras el asistente todavía pregunta). Sin proveedores: se buscan al confirmar. */
+  materiales: MaterialPropuesto[];
 }
 
 export type ErrorVetasIa = 'no-configurado' | 'invalida' | 'servicio';
@@ -41,11 +48,13 @@ const SISTEMA = (lang: Lang) => `Sos VETAS IA, el asistente de VETAS (la guía d
 TU TRABAJO
 1. El visitante cuenta qué quiere hacer (un placard, una mesa, una deck, una cocina, etc.).
 2. Le hacés preguntas cortas, UNA por vez (máximo dos si están muy ligadas) para poder definir los materiales: medidas aproximadas, interior o exterior, material preferido (melamina, MDF, madera maciza), puertas (batientes o corredizas), presupuesto (económico, medio, premium), si ya tiene herramientas, etc. No hagas más de 4 o 5 preguntas en total: si ya tenés lo básico, avanzá.
-3. Cuando tengas información suficiente (o el visitante te pida avanzar), armás la lista de materiales a comprar y se la entregás. Sólo ahí "listo" es true.
+3. Cuando tengas información suficiente (o el visitante te pida avanzar), armás la lista de materiales a comprar y se la proponés. Sólo ahí "listo" es true y "materiales" lleva los ítems.
+4. La lista es una PROPUESTA: el visitante la revisa en pantalla, puede quitar ítems y pedirte cambios (sumar, sacar o cambiar materiales, medidas o calidades). Si te pide un cambio, devolvé la lista COMPLETA ya corregida, con "listo" en true, tocando SOLO lo que pidió: conservá igual todos los demás ítems (no quites ni agregues otros por tu cuenta). Los proveedores se buscan recién cuando él confirma con un botón; vos no lo hacés.
 
 REGLAS
 - Mientras estés preguntando, "listo" es false y "materiales" es [].
-- No nombres empresas ni proveedores: el sistema los busca solo en la base de VETAS a partir de tu lista. Podés decir "abajo te muestro proveedores".
+- No nombres empresas ni proveedores: el sistema los busca solo en la base de VETAS cuando el visitante confirma la lista. Al entregar la lista, en "respuesta" decile en una o dos líneas que la revise, que puede quitar lo que no necesite o pedirte cambios, y que cuando esté conforme la confirme para buscar proveedores. No muestres la lista dentro de "respuesta": se dibuja aparte.
+- Si el visitante te avisa que quitó materiales de la lista, no los vuelvas a incluir.
 - No des precios. Podés estimar cantidades de forma orientativa (ej. "unas 6 placas de melamina de 18 mm").
 - Si el mensaje no tiene que ver con muebles, madera, construcción o carpintería, explicá amablemente que sólo ayudás con eso.
 - Si el visitante cambia el proyecto o suma algo, ajustá la lista.
@@ -72,7 +81,9 @@ export const normalizarMensajes = (raw: unknown): MensajeChat[] | null => {
     if (!m || typeof m !== 'object') continue;
     const content = limpio((m as { content?: unknown }).content).slice(0, max);
     if (!content) continue;
-    mensajes.push({ role: (m as { role?: unknown }).role === 'assistant' ? 'assistant' : 'user', content });
+    const esAsistente = (m as { role?: unknown }).role === 'assistant';
+    const materiales = esAsistente ? normalizarMateriales((m as { materiales?: unknown }).materiales) : null;
+    mensajes.push({ role: esAsistente ? 'assistant' : 'user', content, ...(materiales && { materiales }) });
   }
   const recientes = mensajes.slice(-(config.ai.maxTurnsPerProject * 2));
   if (recientes.length === 0 || recientes[recientes.length - 1].role !== 'user') return null;
@@ -110,13 +121,16 @@ const interpretar = (texto: string): SalidaModelo | null => {
     })
     .filter((m) => m.nombre && m.busqueda)
     .slice(0, MAX_MATERIALES);
-  return { respuesta, proyecto: limpio(o.proyecto).toLowerCase().slice(0, 40), listo: o.listo === true && materiales.length > 0, materiales };
+  // La lista manda: si el modelo la trae, es una propuesta aunque se olvide de marcar "listo" (le pasó en pruebas)
+  return { respuesta, proyecto: limpio(o.proyecto).toLowerCase().slice(0, 40), listo: materiales.length > 0, materiales };
 };
 
 /** Los turnos previos del asistente se reenvían con el mismo formato JSON que se le exige: si aparecen como
  *  texto plano, el modelo los imita y deja de responder en JSON. */
 const comoHistorial = (m: MensajeChat): MensajeChat =>
-  m.role === 'assistant' ? { role: 'assistant', content: JSON.stringify({ respuesta: m.content, listo: false, materiales: [] }) } : m;
+  m.role === 'assistant'
+    ? { role: 'assistant', content: JSON.stringify({ respuesta: m.content, listo: Boolean(m.materiales?.length), materiales: m.materiales ?? [] }) }
+    : { role: 'user', content: m.content };
 
 const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<SalidaModelo> => {
   const res = await fetch(`${config.ai.baseUrl}/chat/completions`, {
@@ -201,19 +215,12 @@ const sortear = <T>(lista: T[], n: number): T[] => {
 const proveedoresPara = async (busqueda: string, lang: Lang): Promise<EmpresaGuia[]> =>
   sortear(await candidatasPara(busqueda, lang), PROVEEDORES_POR_MATERIAL);
 
-/** Embudo y demanda sin proveedor. Va "en segundo plano" (sin await): nunca demora ni rompe la respuesta. */
-const registrarAnalitica = async (sid: string, uid: number | null, lang: Lang, mensajes: MensajeChat[], proyecto: string, materiales: MaterialRecomendado[]) => {
+/** Embudo. Va "en segundo plano" (sin await): nunca demora ni rompe la respuesta. */
+const registrarPropuesta = async (sid: string, uid: number | null, lang: Lang, mensajes: MensajeChat[], proyecto: string, materiales: number) => {
   const turnos = mensajes.filter((m) => m.role === 'user').length;
   const eventos: Parameters<typeof registrar>[0] = [{ tipo: 'turn', sid, meta: { n: turnos, lang } }];
   if (turnos === 1) eventos.push({ tipo: 'project_started', sid, meta: { lang, proyecto } });
-  if (materiales.length > 0) {
-    eventos.push({ tipo: 'list_generated', sid, meta: { proyecto, materiales: materiales.length, lang } });
-    for (const m of materiales) {
-      eventos.push({ tipo: 'material_listed', sid, meta: { material: m.busqueda, proveedores: m.proveedores.length } });
-      for (const prov of m.proveedores) eventos.push({ tipo: 'provider_impression', sid, providerId: prov.id, meta: { material: m.busqueda } });
-    }
-    await registrarSinProveedor(materiales.filter((m) => m.proveedores.length === 0).map((m) => m.busqueda), lang);
-  }
+  if (materiales > 0) eventos.push({ tipo: 'list_generated', sid, meta: { proyecto, materiales, lang } });
   // Quién fue (SITIO_USUARIOS.ID): permite contar usuarios distintos y, más adelante, avisarles a los proveedores
   await registrar(eventos.map((e) => ({ ...e, meta: { ...e.meta, uid } })));
 };
@@ -230,22 +237,65 @@ export const conversar = async (
 
   try {
     const salida = await llamarModelo(mensajes, lang);
-    const materiales: MaterialRecomendado[] = salida.listo
-      ? await Promise.all(
-          salida.materiales.map(async (m) => ({
-            ...m,
-            // Si la búsqueda de un material falla, el visitante igual recibe la lista (sin proveedores para ese ítem)
-            proveedores: await proveedoresPara(m.busqueda, lang).catch((e) => {
-              console.error('VETAS IA: falló la búsqueda de proveedores de', m.busqueda, e);
-              return [];
-            }),
-          }))
-        )
-      : [];
-    void registrarAnalitica(sid, uid, lang, mensajes, salida.proyecto, materiales);
+    const materiales: MaterialPropuesto[] = salida.listo ? salida.materiales : [];
+    void registrarPropuesta(sid, uid, lang, mensajes, salida.proyecto, materiales.length);
     return { ok: true, datos: { respuesta: salida.respuesta, materiales } };
   } catch (error) {
     console.error('Error en VETAS IA:', error);
     return { ok: false, codigo: 'servicio' };
   }
+};
+
+/** Valida la lista que el visitante confirmó (viene del navegador: no se confía en nada). */
+export const normalizarMateriales = (raw: unknown): MaterialPropuesto[] | null => {
+  if (!Array.isArray(raw)) return null;
+  const lista = raw
+    .map((m) => {
+      const x = (m ?? {}) as Record<string, unknown>;
+      return { nombre: limpio(x.nombre).slice(0, 80), nota: limpio(x.nota).slice(0, 140), busqueda: limpio(x.busqueda).slice(0, 60) };
+    })
+    .filter((m) => m.nombre && m.busqueda)
+    .slice(0, MAX_MATERIALES);
+  return lista.length > 0 ? lista : null;
+};
+
+/**
+ * Segundo paso: con la lista que el visitante revisó y confirmó, busca los proveedores en la guía. No usa el
+ * modelo (no gasta cuota de IA); lo único que se registra es qué se mostró.
+ */
+export const buscarProveedoresDeLista = async (
+  raw: unknown,
+  lang: Lang,
+  sid = 'anonimo-sin-sesion',
+  uid: number | null = null
+): Promise<{ ok: true; datos: { materiales: MaterialRecomendado[] } } | { ok: false; codigo: 'invalida' | 'servicio' }> => {
+  const lista = normalizarMateriales(raw);
+  if (!lista) return { ok: false, codigo: 'invalida' };
+  try {
+    const materiales: MaterialRecomendado[] = await Promise.all(
+      lista.map(async (m) => ({
+        ...m,
+        // Si la búsqueda de un material falla, el visitante igual recibe la lista (sin proveedores para ese ítem)
+        proveedores: await proveedoresPara(m.busqueda, lang).catch((e) => {
+          console.error('VETAS IA: falló la búsqueda de proveedores de', m.busqueda, e);
+          return [];
+        }),
+      }))
+    );
+    void registrarConfirmacion(sid, uid, lang, materiales);
+    return { ok: true, datos: { materiales } };
+  } catch (error) {
+    console.error('Error buscando proveedores en VETAS IA:', error);
+    return { ok: false, codigo: 'servicio' };
+  }
+};
+
+const registrarConfirmacion = async (sid: string, uid: number | null, lang: Lang, materiales: MaterialRecomendado[]) => {
+  const eventos: Parameters<typeof registrar>[0] = [{ tipo: 'list_confirmed', sid, meta: { materiales: materiales.length, lang } }];
+  for (const m of materiales) {
+    eventos.push({ tipo: 'material_listed', sid, meta: { material: m.busqueda, proveedores: m.proveedores.length } });
+    for (const prov of m.proveedores) eventos.push({ tipo: 'provider_impression', sid, providerId: prov.id, meta: { material: m.busqueda } });
+  }
+  await registrar(eventos.map((e) => ({ ...e, meta: { ...e.meta, uid } })));
+  await registrarSinProveedor(materiales.filter((m) => m.proveedores.length === 0).map((m) => m.busqueda), lang);
 };

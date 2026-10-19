@@ -18,7 +18,7 @@ const recaptchaSiteKey = process.env.RECAPTCHA_SITE_KEY ?? '6LdMFXAUAAAAAB_UlEC3
 const CONTENT: Record<Lang, {
   title: string; eyebrow: string; h1: string; lead: string; name: string;
   hello: string; placeholder: string; send: string; sending: string;
-  chips: string[]; materialsTitle: string; providers: string; noProviders: string; seeProvider: string;
+  chips: string[]; proposalTitle: string; proposalHint: string; confirm: string; confirmUser: string; removeItem: string; providersIntro: string; materialsTitle: string; providers: string; noProviders: string; seeProvider: string;
   gate: { titulo: string; bajada: string; beneficios: string[]; nota: string };
   errorGeneric: string; errorCaptcha: string; errorTooMany: string; errorUnavailable: string; restart: string; disclaimer: string;
 }> = {
@@ -33,6 +33,12 @@ const CONTENT: Record<Lang, {
     send: 'Enviar',
     sending: 'Pensando…',
     chips: ['Quiero hacer un placard', 'Necesito una mesa de comedor', 'Quiero armar una cocina', 'Un deck para el jardín'],
+    proposalTitle: 'Lista de materiales propuesta',
+    proposalHint: 'Revisala: quitá con la ✕ lo que no necesites, o escribime qué querés agregar o cambiar. Cuando esté bien, confirmala y busco proveedores.',
+    confirm: 'Confirmar y buscar proveedores',
+    confirmUser: 'Confirmo la lista, buscá proveedores.',
+    removeItem: 'Quitar de la lista',
+    providersIntro: 'Listo. Acá tenés proveedores de la guía de VETAS para cada material.',
     materialsTitle: 'Lista de materiales',
     providers: 'Proveedores',
     noProviders: 'Todavía no tenemos proveedores cargados para este material.',
@@ -65,6 +71,12 @@ const CONTENT: Record<Lang, {
     send: 'Send',
     sending: 'Thinking…',
     chips: ['I want to build a wardrobe', 'I need a dining table', 'I want to build a kitchen', 'A garden deck'],
+    proposalTitle: 'Proposed materials list',
+    proposalHint: 'Review it: remove what you do not need with the ✕, or tell me what to add or change. When it looks right, confirm it and I will look for suppliers.',
+    confirm: 'Confirm and find suppliers',
+    confirmUser: 'I confirm the list, find suppliers.',
+    removeItem: 'Remove from the list',
+    providersIntro: 'Done. Here are suppliers from the VETAS guide for each material.',
     materialsTitle: 'Materials list',
     providers: 'Suppliers',
     noProviders: 'We do not have suppliers listed for this material yet.',
@@ -97,6 +109,12 @@ const CONTENT: Record<Lang, {
     send: 'Enviar',
     sending: 'Pensando…',
     chips: ['Quero fazer um armário', 'Preciso de uma mesa de jantar', 'Quero montar uma cozinha', 'Um deck para o jardim'],
+    proposalTitle: 'Lista de materiais proposta',
+    proposalHint: 'Revise: remova com o ✕ o que não precisar, ou me diga o que quer adicionar ou mudar. Quando estiver certa, confirme e eu procuro fornecedores.',
+    confirm: 'Confirmar e buscar fornecedores',
+    confirmUser: 'Confirmo a lista, busque fornecedores.',
+    removeItem: 'Remover da lista',
+    providersIntro: 'Pronto. Aqui estão fornecedores do guia da VETAS para cada material.',
     materialsTitle: 'Lista de materiais',
     providers: 'Fornecedores',
     noProviders: 'Ainda não temos fornecedores cadastrados para este material.',
@@ -178,6 +196,20 @@ const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], avatar, siteK
   /* Ocupa todo el ancho del chat, alineada con las burbujas del asistente (avatar 38px + separación 10px) */
   .via-materials { display: grid; gap: 12px; margin-left: 48px; min-width: 0; }
   .via-materials h2 { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; margin: 6px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+  .via-proposal { display: grid; gap: 10px; margin-left: 48px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--paper); }
+  .via-proposal h2 { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; margin: 0; }
+  .via-proposal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .via-proposal-item { display: flex; align-items: flex-start; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .via-proposal-text { flex: 1; min-width: 0; }
+  .via-proposal-text strong { display: block; color: var(--deep); font-size: 0.95rem; }
+  .via-proposal-text span { display: block; font-size: 0.85rem; color: var(--ink-soft); }
+  .via-proposal-remove { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink-soft); cursor: pointer; font-size: 0.85rem; line-height: 1; }
+  .via-proposal-remove:hover { border-color: #b3261e; color: #b3261e; }
+  .via-proposal-hint { margin: 0; font-size: 0.86rem; color: var(--ink-soft); }
+  .via-proposal-confirm { justify-self: start; background: var(--brand); color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .via-proposal-confirm:hover:not(:disabled) { filter: brightness(0.93); }
+  .via-proposal.is-closed { opacity: 0.6; }
+  .via-proposal.is-closed .via-proposal-remove, .via-proposal.is-closed .via-proposal-confirm { display: none; }
   .via-material { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
   .via-material h3 { margin: 0; font-size: 1rem; color: var(--deep); }
   .via-material-note { margin: 2px 0 8px; font-size: 0.9rem; color: var(--ink-soft); }
@@ -208,7 +240,7 @@ const data = { lang, api: origin, companyBase: COMPANY_BASE[lang], avatar, siteK
   .via-restart { margin-top: 10px; background: none; border: none; color: var(--ink-soft); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.88rem; }
 
   @media (max-width: 560px) {
-    .via-materials { margin-left: 0; }
+    .via-materials, .via-proposal { margin-left: 0; }
     .via-provider { grid-template-columns: 48px minmax(0, 1fr); }
     .via-provider-go { grid-column: 2; }
   }

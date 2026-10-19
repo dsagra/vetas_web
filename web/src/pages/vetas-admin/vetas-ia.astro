@@ -23,7 +23,7 @@ import '../../styles/admin.css';
         <button type="button" data-dias="90">Últimos 90 días</button>
       </div>
 
-      <p class="anun-nota">Recorrido: <b>conversaciones</b> que empezaron → <b>listas de materiales</b> armadas → <b>proveedores mostrados</b> → <b>clics</b> a su ficha. No se guarda el texto que escribe la gente, solo el tipo de proyecto y los materiales que surgieron. <b>"Sin proveedor"</b> son materiales que la gente necesita y VETAS todavía no tiene a quién recomendar: es la lista de a quién conviene sumar.</p>
+      <p class="anun-nota">Recorrido: <b>conversaciones</b> que empezaron → <b>listas de materiales</b> propuestas → <b>listas confirmadas</b> por la persona → <b>proveedores mostrados</b> → <b>clics</b> a su ficha. No se guarda el texto que escribe la gente, solo el tipo de proyecto y los materiales que surgieron. <b>"Sin proveedor"</b> son materiales que la gente necesita y VETAS todavía no tiene a quién recomendar: es la lista de a quién conviene sumar.</p>
 
       <div class="anun-metricas" id="kpis"></div>
 
@@ -44,7 +44,7 @@ import '../../styles/admin.css';
   <script>
     interface Datos {
       dias: number;
-      totales: { usuarios: number; conversaciones: number; mensajes: number; listas: number; proveedoresMostrados: number; clics: number };
+      totales: { usuarios: number; conversaciones: number; mensajes: number; listas: number; confirmadas: number; proveedoresMostrados: number; clics: number };
       porDia: { fecha: string; conversaciones: number; listas: number; clics: number }[];
       proyectos: { nombre: string; cantidad: number }[];
       materiales: { nombre: string; veces: number; sinProveedor: number }[];
@@ -74,9 +74,10 @@ import '../../styles/admin.css';
         kpi(numero(t.usuarios), 'Usuarios distintos'),
         kpi(numero(t.conversaciones), 'Conversaciones'),
         kpi(numero(t.mensajes), 'Mensajes', t.conversaciones ? `${(t.mensajes / t.conversaciones).toLocaleString('es-AR', { maximumFractionDigits: 1 })} por conversación` : ''),
-        kpi(numero(t.listas), 'Listas de materiales', `${pct(t.listas, t.conversaciones)} de las conversaciones`),
+        kpi(numero(t.listas), 'Listas propuestas', `${pct(t.listas, t.conversaciones)} de las conversaciones`),
+        kpi(numero(t.confirmadas), 'Listas confirmadas', `${pct(t.confirmadas, t.listas)} de las propuestas`),
         kpi(numero(t.proveedoresMostrados), 'Proveedores mostrados'),
-        kpi(numero(t.clics), 'Clics a proveedores', `${pct(t.clics, t.listas)} de las listas`),
+        kpi(numero(t.clics), 'Clics a proveedores', `${pct(t.clics, t.confirmadas)} de las listas confirmadas`),
       ].join('');
 
       const maximo = Math.max(1, ...d.porDia.map((x) => x.conversaciones));

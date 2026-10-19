@@ -6,7 +6,7 @@
 import { QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
 
-export type TipoEvento = 'project_started' | 'turn' | 'list_generated' | 'material_listed' | 'provider_impression' | 'provider_click';
+export type TipoEvento = 'project_started' | 'turn' | 'list_generated' | 'list_confirmed' | 'material_listed' | 'provider_impression' | 'provider_click';
 
 const SID = /^[A-Za-z0-9_-]{8,64}$/;
 /** Id de sesión que manda el navegador (el mismo de VetasAnalytics); si falta o es inválido, uno anónimo. */
@@ -66,7 +66,7 @@ export const registrarSinProveedor = async (busquedas: string[], lang: string): 
 
 export interface ResumenVetasIa {
   dias: number;
-  totales: { usuarios: number; conversaciones: number; mensajes: number; listas: number; proveedoresMostrados: number; clics: number };
+  totales: { usuarios: number; conversaciones: number; mensajes: number; listas: number; confirmadas: number; proveedoresMostrados: number; clics: number };
   porDia: { fecha: string; conversaciones: number; listas: number; clics: number }[];
   proyectos: { nombre: string; cantidad: number }[];
   materiales: { nombre: string; veces: number; sinProveedor: number }[];
@@ -83,7 +83,7 @@ export const resumen = async (dias: number): Promise<ResumenVetasIa> => {
 
   const [tot] = await consulta<Record<string, number | string | null>>(
     `SELECT COUNT(DISTINCT JSON_EXTRACT(meta, '$.uid')) AS usuarios, SUM(event_type='project_started') AS conversaciones, SUM(event_type='turn') AS mensajes,
-            SUM(event_type='list_generated') AS listas, SUM(event_type='provider_impression') AS impresiones,
+            SUM(event_type='list_generated') AS listas, SUM(event_type='list_confirmed') AS confirmadas, SUM(event_type='provider_impression') AS impresiones,
             SUM(event_type='provider_click') AS clics
      FROM IA_EVENTS WHERE created_at >= :desde`
   );
@@ -124,7 +124,7 @@ export const resumen = async (dias: number): Promise<ResumenVetasIa> => {
 
   return {
     dias,
-    totales: { usuarios: n(tot?.usuarios), conversaciones: n(tot?.conversaciones), mensajes: n(tot?.mensajes), listas: n(tot?.listas), proveedoresMostrados: n(tot?.impresiones), clics: n(tot?.clics) },
+    totales: { usuarios: n(tot?.usuarios), conversaciones: n(tot?.conversaciones), mensajes: n(tot?.mensajes), listas: n(tot?.listas), confirmadas: n(tot?.confirmadas), proveedoresMostrados: n(tot?.impresiones), clics: n(tot?.clics) },
     porDia: porDia.map((r) => ({ fecha: r.f, conversaciones: n(r.c), listas: n(r.l), clics: n(r.k) })),
     proyectos: proyectos.map((r) => ({ nombre: r.nombre, cantidad: n(r.cantidad) })),
     materiales: materiales.map((r) => ({ nombre: r.nombre, veces: n(r.veces), sinProveedor: n(r.sin) })),
