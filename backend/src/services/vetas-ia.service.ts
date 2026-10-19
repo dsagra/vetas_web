@@ -8,7 +8,7 @@
 import config from '../config/config';
 import { Lang } from '../types/search.types';
 import { EmpresaGuia } from '../types/guia.types';
-import { buscarCategorias, buscarEmpresas, listarResultados } from './guia.service';
+import { buscarCategorias, buscarEmpresas, listarArbol, listarResultados } from './guia.service';
 import { registrar, registrarSinProveedor } from './vetas-ia-analytics.service';
 
 export interface MensajeChat {
@@ -43,7 +43,7 @@ const PROVEEDORES_POR_MATERIAL = 3;
 /** Cuántas candidatas se traen por material antes de sortear las que se muestran (la búsqueda desempata por orden alfabético: sin esto, siempre saldrían las mismas). */
 const CANDIDATAS_POR_MATERIAL = 30;
 
-const SISTEMA = (lang: Lang) => `Sos VETAS IA, el asistente de VETAS (la guía de proveedores de la industria de la madera y el mueble). Hablás de forma cálida, simple y cercana, como un buen asesor de corralón/carpintería que ayuda a alguien a resolver su proyecto. Respondé siempre en ${IDIOMA[lang]}.
+const SISTEMA = (lang: Lang, catalogo: string) => `Sos VETAS IA, el asistente de VETAS (la guía de proveedores de la industria de la madera y el mueble). Hablás de forma cálida, simple y cercana, como un buen asesor de corralón/carpintería que ayuda a alguien a resolver su proyecto. Respondé siempre en ${IDIOMA[lang]}.
 
 TU TRABAJO
 1. El visitante cuenta qué quiere hacer (un placard, una mesa, una deck, una cocina, etc.).
@@ -69,7 +69,36 @@ FORMATO: respondé SIEMPRE y SOLO con un objeto JSON válido, sin texto fuera de
     { "nombre": "nombre claro del material para mostrar", "nota": "cantidad o especificación orientativa, corta", "busqueda": "1 o 2 palabras en español para buscar proveedores" }
   ]
 }
-Para "busqueda" usá UNA palabra genérica de rubro (dos solo si hace falta), en español, sin medidas ni espesores ni cantidades, tal como la usaría un proveedor en su catálogo (por ejemplo "mdf" y no "placas de mdf de 18 mm"): "melamina", "tapacantos", "correderas", "bisagras", "herrajes", "tornillos", "adhesivos", "mdf", "barnices", "maderas", "puertas corredizas", "perfiles aluminio". Máximo ${MAX_MATERIALES} materiales, ordenados de lo más importante a lo accesorio.`;
+Para "busqueda" usá UNA palabra genérica de rubro (dos solo si hace falta), en español, sin medidas ni espesores ni cantidades, tal como la usaría un proveedor en su catálogo (por ejemplo "mdf" y no "placas de mdf de 18 mm"): "melamina", "tapacantos", "correderas", "bisagras", "herrajes", "tornillos", "adhesivos", "mdf", "barnices", "maderas", "puertas corredizas", "perfiles aluminio". Máximo ${MAX_MATERIALES} materiales, ordenados de lo más importante a lo accesorio.${catalogo}`;
+
+/** Tope del catálogo en el prompt: cada pedido lo reenvía entero y Groq limita los tokens por minuto. */
+const CATALOGO_MAX_CHARS = 3500;
+
+/** Rubros de la guía que tienen empresas activas, para que el modelo arme "busqueda" con palabras que existen en la guía. Si falla, el chat sigue sin catálogo. */
+const catalogoGuia = async (): Promise<string> => {
+  try {
+    const familias = await listarArbol('es');
+    const lineas: string[] = [];
+    let largo = 0;
+    for (const f of familias) {
+      const subs = (f.subcategorias ?? []).filter((c) => c.empresas > 0).map((c) => c.nombre);
+      if (subs.length === 0) continue;
+      const linea = `- ${f.nombre}: ${subs.join('; ')}`;
+      if (largo + linea.length > CATALOGO_MAX_CHARS) break;
+      lineas.push(linea);
+      largo += linea.length + 1;
+    }
+    if (lineas.length === 0) return '';
+    return `
+
+RUBROS DE LA GUÍA VETAS (lo que realmente tiene proveedores cargados)
+${lineas.join('\n')}
+Cuando un material encaje con alguno de estos rubros, armá "busqueda" con la palabra clave de ese rubro tal como figura acá (es lo que hace que aparezcan proveedores). Si algo que el proyecto necesita no figura en ningún rubro, igual incluilo en la lista con una palabra genérica de rubro.`;
+  } catch (error) {
+    console.error('VETAS IA: no se pudo leer el catálogo de la guía:', error);
+    return '';
+  }
+};
 
 const limpio = (v: unknown): string => String(v ?? '').trim();
 
@@ -144,7 +173,7 @@ const llamarModelo = async (mensajes: MensajeChat[], lang: Lang): Promise<Salida
       // Los gpt-oss razonan antes de responder: en "low" contestan en ~1 s y no gastan los tokens de salida pensando
       ...(config.ai.model.includes('gpt-oss') && { reasoning_effort: process.env.AI_REASONING_EFFORT || 'medium' }),
       response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: SISTEMA(lang) }, ...mensajes.map(comoHistorial)],
+      messages: [{ role: 'system', content: SISTEMA(lang, await catalogoGuia()) }, ...mensajes.map(comoHistorial)],
     }),
     signal: AbortSignal.timeout(30_000),
   });
