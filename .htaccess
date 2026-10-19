@@ -31,6 +31,12 @@ RewriteBase /
 RewriteCond %{HTTP_USER_AGENT} "Macintosh; Intel Mac OS X 10_15_7\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/145\.0\.0\.0 Safari"
 RewriteRule .* - [F,L]
 
+# Rastreadores que ignoran robots.txt y saturan el hosting (503 del 19/10/2026: cientos de pedidos por minuto
+# a /directory?producto=N). Bytespider es el de ByteDance; ShapBot es un scraper comercial. Para quitar el
+# bloqueo, comentar las dos líneas.
+RewriteCond %{HTTP_USER_AGENT} (Bytespider|ShapBot) [NC]
+RewriteRule .* - [F,L]
+
 # Regla para manejar subdominios (ej: alpe.vetas.com -> subdominios.cgi?url=alpe)
 # Captura cualquier subdominio que NO sea www
 RewriteCond %{HTTP_HOST} ^(?!www\.)([^.]+)\.vetas\.com$ [NC]
