@@ -23,6 +23,12 @@ import '../../styles/anunciantes.css';
           podés elegir tantos como quieras. Las familias y subcategorías son solo para ubicarte en el
           árbol, no se tildan directamente.
         </p>
+        <div class="anun-rubros-elegidos">
+          <p class="anun-rubros-elegidos-titulo">Rubros elegidos: <strong id="cant-elegidos">0</strong></p>
+          <div id="elegidos" class="anun-rubros-chips"></div>
+          <p id="sin-elegidos" class="anun-perfil-intro">Todavía no elegiste ningún rubro.</p>
+          <label class="anun-rubros-solo"><input type="checkbox" id="solo-elegidos" /> Mostrar en la lista solo los elegidos</label>
+        </div>
         <input type="search" id="filtro" class="anun-rubros-filtro" placeholder="Buscar un rubro…" />
         <p id="sin-resultados" class="anun-perfil-intro" hidden>No encontramos ningún rubro con ese texto.</p>
         <div id="lista" class="anun-rubros-lista"></div>
@@ -94,27 +100,63 @@ import '../../styles/anunciantes.css';
       return false; // nivel 3 (producto puntual): no tiene descendientes
     };
 
+    const soloElegidos = $('solo-elegidos') as HTMLInputElement;
+    const marcados = () => Array.from(lista.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked'));
+
     function aplicarFiltro() {
       const texto = filtro.value.trim().toLowerCase();
       const items = Array.from(lista.querySelectorAll<HTMLLabelElement>('.anun-rubro-item'));
-      if (!texto) {
-        items.forEach((el) => (el.hidden = false));
-        sinResultados.hidden = true;
-        return;
-      }
-      const codigosQueMatchean = items.filter((el) => (el.dataset.nombre || '').includes(texto)).map((el) => el.dataset.codigo || '');
+      const codigosElegidos = marcados().map((cb) => (cb.closest('.anun-rubro-item') as HTMLElement).dataset.codigo || '');
+      // Con "solo elegidos", un encabezado se ve únicamente si tiene algún elegido adentro
+      const pasaElegidos = (el: HTMLElement) => {
+        if (!soloElegidos.checked) return true;
+        const codigo = el.dataset.codigo || '';
+        return codigosElegidos.includes(codigo) || codigosElegidos.some((c) => esAncestroDe(codigo, c));
+      };
+      const codigosQueMatchean = texto ? items.filter((el) => (el.dataset.nombre || '').includes(texto)).map((el) => el.dataset.codigo || '') : [];
       let visibles = 0;
       items.forEach((el) => {
         const codigo = el.dataset.codigo || '';
-        const propio = (el.dataset.nombre || '').includes(texto);
-        const tieneHijoQueMatchea = codigosQueMatchean.some((c) => c !== codigo && esAncestroDe(codigo, c));
-        const visible = propio || tieneHijoQueMatchea;
+        const matchTexto =
+          !texto || (el.dataset.nombre || '').includes(texto) || codigosQueMatchean.some((c) => c !== codigo && esAncestroDe(codigo, c));
+        const visible = matchTexto && pasaElegidos(el);
         el.hidden = !visible;
         if (visible) visibles++;
       });
       sinResultados.hidden = visibles > 0;
+      sinResultados.textContent = soloElegidos.checked && !texto ? 'Todavía no elegiste ningún rubro.' : 'No encontramos ningún rubro con ese texto.';
     }
     filtro.addEventListener('input', aplicarFiltro);
+    soloElegidos.addEventListener('change', aplicarFiltro);
+
+    // Resumen de lo elegido (con "Subcategoría › Producto") y resaltado de las filas tildadas
+    function actualizarElegidos() {
+      const cbs = marcados();
+      const nombrePorCodigo = new Map(arbol.map((r) => [r.codigo, r.nombre]));
+      $('cant-elegidos').textContent = String(cbs.length);
+      $('sin-elegidos').hidden = cbs.length > 0;
+      $('elegidos').innerHTML = cbs
+        .map((cb) => {
+          const item = cb.closest('.anun-rubro-item') as HTMLElement;
+          const codigo = item.dataset.codigo || '';
+          const sub = nombrePorCodigo.get(`${codigo.slice(0, 5)}00`);
+          const nombre = nombrePorCodigo.get(codigo) || '';
+          return `<span class="anun-rubros-chip">${sub ? `<small>${escapar(sub)} ›</small> ` : ''}${escapar(nombre)}<button type="button" data-id="${cb.value}" aria-label="Quitar ${escapar(nombre)}">×</button></span>`;
+        })
+        .join('');
+      lista.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => cb.closest('.anun-rubro-item')?.classList.toggle('elegido', cb.checked));
+      if (soloElegidos.checked) aplicarFiltro();
+    }
+    lista.addEventListener('change', actualizarElegidos);
+    $('elegidos').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button[data-id]') as HTMLElement | null;
+      if (!b) return;
+      const cb = lista.querySelector<HTMLInputElement>(`input[type="checkbox"][value="${b.dataset.id}"]`);
+      if (cb) {
+        cb.checked = false;
+        actualizarElegidos();
+      }
+    });
 
     (async () => {
       const me = await pedir('/api/anunciantes/me');
@@ -135,6 +177,7 @@ import '../../styles/anunciantes.css';
       lista.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => {
         cb.checked = seleccionados.has(Number(cb.value));
       });
+      actualizarElegidos();
 
       $('cargando').hidden = true;
       $('rubros-contenido').hidden = false;

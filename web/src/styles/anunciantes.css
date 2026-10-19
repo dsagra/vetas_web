@@ -192,6 +192,17 @@
 /* Mismo motivo que .anun-checkbox-linea[hidden] más arriba: sin esto, [hidden] pierde contra el
    display:flex de la clase (misma especificidad, el hidden por atributo del navegador va primero). */
 .anun-rubro-item[hidden] { display: none; }
+.anun-rubros-elegidos { margin-bottom: 14px; }
+.anun-rubros-elegidos-titulo { margin: 0 0 8px; font-weight: 600; color: var(--forest); }
+.anun-rubros-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.anun-rubros-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #eef3e6; font-size: 13px; }
+.anun-rubros-chip small { color: var(--ink-soft); }
+.anun-rubros-chip button { border: 0; background: transparent; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 6px; color: var(--ink-soft); }
+.anun-rubros-chip button:hover { color: #b00020; }
+.anun-rubros-solo { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.anun-rubros-solo input { width: auto; }
+.anun-rubro-item.elegido { background: #eef3e6; }
+.anun-rubro-item.elegido span { font-weight: 600; color: var(--forest); }
 .anun-rubro-nivel-1 { font-weight: 700; color: var(--forest); background: #f4f6f0; }
 .anun-rubro-nivel-2 { padding-left: 30px; font-weight: 600; }
 .anun-rubro-nivel-3 { padding-left: 46px; color: var(--ink-soft); }
