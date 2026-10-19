@@ -37,6 +37,23 @@ RewriteRule .* - [F,L]
 RewriteCond %{HTTP_USER_AGENT} (Bytespider|ShapBot) [NC]
 RewriteRule .* - [F,L]
 
+# Rastreadores de herramientas de SEO de terceros (no son buscadores y no traen visitas). Los buscadores y los
+# rastreadores de IA que robots.txt autoriza (Google, Bing, GPTBot, Perplexity...) no se tocan.
+RewriteCond %{HTTP_USER_AGENT} (SemrushBot|AhrefsBot|MJ12bot|DotBot|BLEXBot) [NC]
+RewriteRule .* - [F,L]
+
+# Escáneres de WordPress: el sitio no usa WordPress, todo lo que piden acá es un intento de intrusión.
+RewriteRule (^|/)(wp-admin|wp-includes|wp-content|wp-login\.php|xmlrpc\.php)(/|$) - [F,L]
+
+# Barrido de ?producto= (19/10/2026): ~70 IPs residenciales distintas, con navegadores de mentira, pidiendo la
+# categoría 599 en inglés con un id de producto distinto cada vez y mandando como referer la misma página en
+# vetas.com SIN www (el tráfico real llega con www). Cada pedido corre ~6 consultas pesadas en MySQL.
+# Cortar acá es barato: Apache responde 403 sin pasar por Node. Para quitar el bloqueo, comentar las 4 líneas.
+RewriteCond %{REQUEST_URI} ^/en/directory/599- [NC]
+RewriteCond %{QUERY_STRING} (^|&)producto= [NC]
+RewriteCond %{HTTP_REFERER} ^https?://vetas\.com/ [NC]
+RewriteRule .* - [F,L]
+
 # Regla para manejar subdominios (ej: alpe.vetas.com -> subdominios.cgi?url=alpe)
 # Captura cualquier subdominio que NO sea www
 RewriteCond %{HTTP_HOST} ^(?!www\.)([^.]+)\.vetas\.com$ [NC]

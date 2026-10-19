@@ -55,6 +55,46 @@ async function get<T>(path: string, timeoutMs = 8000, visitante?: Request): Prom
   return json.data as T;
 }
 
+// Listados públicos (sin datos del visitante): se guardan 1 minuto y, si vencen, se sigue mostrando la última copia
+// (hasta 6 h) mientras se renueva por detrás. Con la API lenta o caída (octubre 2026: 503 en todo el sitio por un
+// barrido de robots) la página sale igual en vez de esperar el timeout y dar error. Los pedidos idénticos
+// simultáneos comparten una sola llamada. Los errores y los 404 no se guardan.
+const CACHE_TTL_MS = 60_000;
+const CACHE_STALE_MS = 6 * 3_600_000;
+const CACHE_MAX = 500;
+const cacheListados = new Map<string, { value: unknown; fresco: number; vence: number }>();
+const llamadasEnCurso = new Map<string, Promise<unknown>>();
+
+function getCacheado<T>(path: string, timeoutMs = 8000): Promise<T | null> {
+  const hit = cacheListados.get(path);
+  const ahora = Date.now();
+  if (hit && hit.fresco > ahora) return Promise.resolve(hit.value as T);
+
+  const renovar = (): Promise<T | null> => {
+    let p = llamadasEnCurso.get(path) as Promise<T | null> | undefined;
+    if (!p) {
+      p = get<T>(path, timeoutMs)
+        .then((value) => {
+          if (value !== null) {
+            if (cacheListados.size >= CACHE_MAX) cacheListados.clear(); // tope simple: no crece sin límite
+            const t = Date.now();
+            cacheListados.set(path, { value, fresco: t + CACHE_TTL_MS, vence: t + CACHE_STALE_MS });
+          }
+          return value;
+        })
+        .finally(() => llamadasEnCurso.delete(path));
+      llamadasEnCurso.set(path, p);
+    }
+    return p;
+  };
+
+  if (hit && hit.vence > ahora) {
+    renovar().catch(() => {}); // si falla se sigue sirviendo la copia vieja
+    return Promise.resolve(hit.value as T);
+  }
+  return renovar();
+}
+
 async function post<T>(path: string, body: unknown, timeoutMs = 8000, visitante?: Request): Promise<T | null> {
   const res = await fetch(`${API_URL}${path}`, {
     method: 'POST',
@@ -71,7 +111,7 @@ async function post<T>(path: string, body: unknown, timeoutMs = 8000, visitante?
 // Timeout más largo que el default, igual que getHome: loadIndex/loadArticle reintentan y tienen
 // respaldo con la última versión buena si esto falla (ver pages.ts).
 export const getNoticias = (lang: Lang, page: number, limit = 9) =>
-  get<{ items: NoticiaResumen[]; pagination: Pagination }>(
+  getCacheado<{ items: NoticiaResumen[]; pagination: Pagination }>(
     `/noticias?lang=${lang}&page=${page}&limit=${limit}`,
     15000
   );
@@ -117,7 +157,7 @@ export interface Feria {
 }
 
 export const getFerias = (page: number, q: string, limit = 12) =>
-  get<{ items: Feria[]; pagination: Pagination }>(
+  getCacheado<{ items: Feria[]; pagination: Pagination }>(
     `/ferias?page=${page}&limit=${limit}${q ? `&q=${encodeURIComponent(q)}` : ''}`
   );
 
@@ -156,7 +196,7 @@ export interface RevistaResumen {
   total: number;
 }
 
-export const getRevistas = (lang: Lang) => get<RevistaResumen[]>(`/revistas?lang=${lang}`);
+export const getRevistas = (lang: Lang) => getCacheado<RevistaResumen[]>(`/revistas?lang=${lang}`);
 
 // ---------------------------------------------------------------- Ediciones anteriores
 
@@ -186,7 +226,7 @@ export const getEdicionesAnteriores = (lang: Lang, page: number, filtros: Filtro
   if (filtros.desde) params.set('desde', String(filtros.desde));
   if (filtros.hasta) params.set('hasta', String(filtros.hasta));
   if (filtros.buscar) params.set('buscar', filtros.buscar);
-  return get<ResultadoEdicionesAnteriores>(`/revistas/anteriores?${params.toString()}`);
+  return getCacheado<ResultadoEdicionesAnteriores>(`/revistas/anteriores?${params.toString()}`);
 };
 
 export interface Enlace {
@@ -319,15 +359,7 @@ export interface ResultadosBusquedaGuia {
 
 // Timeout más largo que el default, igual que home/noticias: loadGuiaArbol/loadGuiaCategoria/
 // loadGuiaBusqueda reintentan (y el árbol además tiene respaldo con la última versión buena) si esto falla.
-export const getGuiaArbol = (lang: Lang) => get<RubroArbol[]>(`/guia/categorias?lang=${lang}`, 15000);
-
-// Cada página de categoría corre ~6 consultas pesadas en MySQL. Un robot que recorre combinaciones de ?producto=
-// o ?pais= (octubre 2026) saturaba el hosting con 503: se guarda el resultado un minuto y los pedidos idénticos
-// simultáneos comparten una sola llamada. Los errores y los 404 no se guardan.
-const RESULTADOS_TTL_MS = 60_000;
-const RESULTADOS_MAX = 300;
-const resultadosCache = new Map<string, { value: ResultadosGuia; expires: number }>();
-const resultadosEnCurso = new Map<string, Promise<ResultadosGuia | null>>();
+export const getGuiaArbol = (lang: Lang) => getCacheado<RubroArbol[]>(`/guia/categorias?lang=${lang}`, 15000);
 
 export const getGuiaResultados = (
   id: number,
@@ -337,24 +369,7 @@ export const getGuiaResultados = (
   const params = new URLSearchParams({ lang, page: String(op.page ?? 1), limit: String(op.limit ?? 12) });
   if (op.producto) params.set('producto', String(op.producto));
   if (op.pais) params.set('pais', op.pais);
-  const path = `/guia/categorias/${id}?${params.toString()}`;
-
-  const guardado = resultadosCache.get(path);
-  if (guardado && guardado.expires > Date.now()) return Promise.resolve<ResultadosGuia | null>(guardado.value);
-  const enCurso = resultadosEnCurso.get(path);
-  if (enCurso) return enCurso;
-
-  const pedido = get<ResultadosGuia>(path, 15000)
-    .then((value) => {
-      if (value) {
-        if (resultadosCache.size >= RESULTADOS_MAX) resultadosCache.clear(); // tope simple: evita crecer sin límite
-        resultadosCache.set(path, { value, expires: Date.now() + RESULTADOS_TTL_MS });
-      }
-      return value;
-    })
-    .finally(() => resultadosEnCurso.delete(path));
-  resultadosEnCurso.set(path, pedido);
-  return pedido;
+  return getCacheado<ResultadosGuia>(`/guia/categorias/${id}?${params.toString()}`, 15000);
 };
 
 export const buscarEnGuia = (
@@ -452,7 +467,7 @@ export interface HomeData {
 
 // Timeout más largo que el default: es la página más visitada, vale la pena esperar un poco más antes
 // de darla por perdida (ver loadHome, que además reintenta y tiene un último respaldo si esto falla).
-export const getHome = (lang: Lang) => get<HomeData>(`/home?lang=${lang}`, 15000);
+export const getHome = (lang: Lang) => getCacheado<HomeData>(`/home?lang=${lang}`, 15000);
 
 // ---------------------------------------------------------------- Banners
 
