@@ -110,8 +110,10 @@ import '../../styles/anunciantes.css';
       // Con "solo elegidos", un encabezado se ve únicamente si tiene algún elegido adentro
       const pasaElegidos = (el: HTMLElement) => {
         if (!soloElegidos.checked) return true;
+        const propio = el.querySelector<HTMLInputElement>('input[type="checkbox"]');
+        if (propio) return propio.checked; // varios productos pueden compartir código: se mira el tildado de cada uno
         const codigo = el.dataset.codigo || '';
-        return codigosElegidos.includes(codigo) || codigosElegidos.some((c) => esAncestroDe(codigo, c));
+        return codigosElegidos.some((c) => esAncestroDe(codigo, c));
       };
       const codigosQueMatchean = texto ? items.filter((el) => (el.dataset.nombre || '').includes(texto)).map((el) => el.dataset.codigo || '') : [];
       let visibles = 0;
@@ -132,15 +134,17 @@ import '../../styles/anunciantes.css';
     // Resumen de lo elegido (con "Subcategoría › Producto") y resaltado de las filas tildadas
     function actualizarElegidos() {
       const cbs = marcados();
-      const nombrePorCodigo = new Map(arbol.map((r) => [r.codigo, r.nombre]));
+      // Los códigos de nivel 3 pueden repetirse entre productos: el nombre se busca por id, y el código solo sirve para ubicar la subcategoría
+      const porId = new Map(arbol.map((r) => [r.id, r.nombre]));
+      const subPorCodigo = new Map(arbol.filter((r) => r.nivel === 2).map((r) => [r.codigo, r.nombre]));
       $('cant-elegidos').textContent = String(cbs.length);
       $('sin-elegidos').hidden = cbs.length > 0;
       $('elegidos').innerHTML = cbs
         .map((cb) => {
           const item = cb.closest('.anun-rubro-item') as HTMLElement;
           const codigo = item.dataset.codigo || '';
-          const sub = nombrePorCodigo.get(`${codigo.slice(0, 5)}00`);
-          const nombre = nombrePorCodigo.get(codigo) || '';
+          const sub = subPorCodigo.get(`${codigo.slice(0, 5)}00`);
+          const nombre = porId.get(Number(cb.value)) || '';
           return `<span class="anun-rubros-chip">${sub ? `<small>${escapar(sub)} ›</small> ` : ''}${escapar(nombre)}<button type="button" data-id="${cb.value}" aria-label="Quitar ${escapar(nombre)}">×</button></span>`;
         })
         .join('');
