@@ -3,6 +3,7 @@
  * de noticias propias de VETAS (ID_CLIENTE = 0, a diferencia de las gacetillas que cargan los anunciantes,
  * ver anunciante-noticias.service.ts). Todo es solo lectura salvo las noticias.
  */
+import { paisDeIp, etiquetaPais } from '../utils/pais';
 import { QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
 import config from '../config/config';
@@ -516,14 +517,35 @@ export const traficoPorOrigen = async (dias: number): Promise<Trafico> => {
       );
       return filas.map((r) => ({ fecha: r.f, sesiones: Number(r.n) }));
     }),
-    seguro('trafico por pais', [], async () => (await agrupar('COALESCE(NULLIF(country_code, \'\'), \'(sin país)\')')).map(fila)),
+    // Las sesiones anteriores a que el servidor dedujera el país de la IP no lo tienen guardado: se resuelve acá,
+    // por IP, para que el histórico también quede discriminado.
+    seguro('trafico por pais', [], async () => {
+      const filas = await sequelize.query<{ ip: string; cc: string; sesiones: number; nav: number }>(
+        `SELECT ip_address AS ip, COALESCE(NULLIF(country_code, ''), '') AS cc, COUNT(*) AS sesiones, SUM(page_views > 1) AS nav
+         ${base} GROUP BY ip_address, cc LIMIT 50000`,
+        { replacements: p, type: QueryTypes.SELECT }
+      );
+      const acum = new Map<string, { sesiones: number; nav: number }>();
+      for (const r of filas) {
+        const codigo = limpio(r.cc) || paisDeIp(r.ip) || '';
+        const clave = codigo ? etiquetaPais(codigo) : '(sin país)';
+        const a = acum.get(clave) ?? { sesiones: 0, nav: 0 };
+        a.sesiones += Number(r.sesiones);
+        a.nav += Number(r.nav);
+        acum.set(clave, a);
+      }
+      return [...acum.entries()]
+        .map(([clave, a]) => ({ clave, sesiones: a.sesiones, conNavegacion: Math.round((100 * a.nav) / a.sesiones) }))
+        .sort((x, y) => y.sesiones - x.sesiones)
+        .slice(0, 25);
+    }),
     seguro('trafico por red', [], async () =>
       (await agrupar(`IF(INSTR(ip_address, ':') > 0, SUBSTRING_INDEX(ip_address, ':', 4), CONCAT(SUBSTRING_INDEX(ip_address, '.', 3), '.0/24'))`, ', COUNT(DISTINCT ip_address) AS ips')).map((r) => ({ ...fila(r), ips: Number(r.ips) }))
     ),
     seguro('trafico por ip', [], async () =>
       (await agrupar('ip_address', `, MAX(country_code) AS pais, DATE_FORMAT(MIN(session_start), '%Y-%m-%d %H:%i') AS primera, DATE_FORMAT(MAX(session_start), '%Y-%m-%d %H:%i') AS ultima`)).map((r) => ({
         ...fila(r),
-        pais: limpio(r.pais as string | null),
+        pais: limpio(r.pais as string | null) || paisDeIp(limpio(r.clave)) || '',
         primera: String(r.primera ?? ''),
         ultima: String(r.ultima ?? ''),
       }))

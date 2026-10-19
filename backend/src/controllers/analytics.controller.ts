@@ -1,4 +1,5 @@
 import { clientIp } from '../utils/request';
+import { paisDeIp } from '../utils/pais';
 import { Request, Response } from 'express';
 import {
   AnalyticsSession,
@@ -85,7 +86,8 @@ export const trackSession = async (req: Request, res: Response) => {
         referrer,
         landing_page,
         language,
-        country_code,
+        // El navegador nunca lo manda: se deduce de la IP en el servidor
+        country_code: country_code || paisDeIp(ip_address) || undefined,
         device_type,
         is_bot: is_bot_detected,
         session_start: new Date(),
