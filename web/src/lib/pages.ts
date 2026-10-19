@@ -299,9 +299,22 @@ export async function loadGuiaCategoria(Astro: AstroGlobal, lang: Lang): Promise
   const qs = Astro.url.searchParams;
   const rawPage = parseInt(qs.get('page') ?? '1', 10);
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
-  const productoId = /^\d+$/.test(qs.get('producto') ?? '') ? parseInt(qs.get('producto') as string, 10) : undefined;
+  const productoPedido = /^\d+$/.test(qs.get('producto') ?? '') ? parseInt(qs.get('producto') as string, 10) : undefined;
+  let productoId = productoPedido;
   // Las tablas son latin1: se descarta cualquier carácter que no exista ahí
   const pais = (qs.get('pais') ?? '').replace(/[^ -~ -ÿ]/g, '').trim().slice(0, 60) || undefined;
+
+  // Un ?producto= que no figura entre los productos de la categoría se descarta antes de consultar: la lista sale
+  // de la vista base (con caché), así un robot que prueba ids al azar no dispara una consulta pesada por cada uno.
+  // Si la vista base falla, se sigue como antes y la API decide.
+  if (productoId) {
+    try {
+      const base = await getGuiaResultados(id, lang, { limit: 12 });
+      if (base && !base.productos.some((p) => p.id === productoId)) productoId = undefined;
+    } catch {
+      /* sin la vista base no se puede validar: sigue el flujo normal */
+    }
+  }
 
   let data: ResultadosGuia | null = null;
   let noEncontrada = false;
@@ -345,7 +358,7 @@ export async function loadGuiaCategoria(Astro: AstroGlobal, lang: Lang): Promise
       const qsFinal = params.toString();
       return Astro.redirect(qsFinal ? `${canonicalPath}?${qsFinal}` : canonicalPath, 302);
     }
-    if (productoValido !== productoId) {
+    if (productoValido !== productoPedido) {
       if (page > 1) params.set('page', String(page));
       const qsFinal = params.toString();
       return Astro.redirect(qsFinal ? `${canonicalPath}?${qsFinal}` : canonicalPath, 302);

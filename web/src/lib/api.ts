@@ -321,6 +321,14 @@ export interface ResultadosBusquedaGuia {
 // loadGuiaBusqueda reintentan (y el árbol además tiene respaldo con la última versión buena) si esto falla.
 export const getGuiaArbol = (lang: Lang) => get<RubroArbol[]>(`/guia/categorias?lang=${lang}`, 15000);
 
+// Cada página de categoría corre ~6 consultas pesadas en MySQL. Un robot que recorre combinaciones de ?producto=
+// o ?pais= (octubre 2026) saturaba el hosting con 503: se guarda el resultado un minuto y los pedidos idénticos
+// simultáneos comparten una sola llamada. Los errores y los 404 no se guardan.
+const RESULTADOS_TTL_MS = 60_000;
+const RESULTADOS_MAX = 300;
+const resultadosCache = new Map<string, { value: ResultadosGuia; expires: number }>();
+const resultadosEnCurso = new Map<string, Promise<ResultadosGuia | null>>();
+
 export const getGuiaResultados = (
   id: number,
   lang: Lang,
@@ -329,7 +337,24 @@ export const getGuiaResultados = (
   const params = new URLSearchParams({ lang, page: String(op.page ?? 1), limit: String(op.limit ?? 12) });
   if (op.producto) params.set('producto', String(op.producto));
   if (op.pais) params.set('pais', op.pais);
-  return get<ResultadosGuia>(`/guia/categorias/${id}?${params.toString()}`, 15000);
+  const path = `/guia/categorias/${id}?${params.toString()}`;
+
+  const guardado = resultadosCache.get(path);
+  if (guardado && guardado.expires > Date.now()) return Promise.resolve<ResultadosGuia | null>(guardado.value);
+  const enCurso = resultadosEnCurso.get(path);
+  if (enCurso) return enCurso;
+
+  const pedido = get<ResultadosGuia>(path, 15000)
+    .then((value) => {
+      if (value) {
+        if (resultadosCache.size >= RESULTADOS_MAX) resultadosCache.clear(); // tope simple: evita crecer sin límite
+        resultadosCache.set(path, { value, expires: Date.now() + RESULTADOS_TTL_MS });
+      }
+      return value;
+    })
+    .finally(() => resultadosEnCurso.delete(path));
+  resultadosEnCurso.set(path, pedido);
+  return pedido;
 };
 
 export const buscarEnGuia = (
