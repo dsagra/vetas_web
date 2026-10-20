@@ -3,7 +3,7 @@
 // es una herramienta interna para clientes — pero necesita verse VETAS igual.
 interface Props {
   // Sección actual: cuando se pasa, se muestra la navegación interna (no se muestra en el login).
-  activo?: 'panel' | 'perfil' | 'productos' | 'noticias' | 'rubros' | 'videos';
+  activo?: 'panel' | 'perfil' | 'productos' | 'noticias' | 'rubros' | 'videos' | 'banners';
 }
 const { activo } = Astro.props;
 ---
@@ -20,6 +20,7 @@ const { activo } = Astro.props;
       <a href="/anunciantes/noticias" aria-current={activo === 'noticias' ? 'page' : undefined}>Mis noticias</a>
       <a href="/anunciantes/rubros" aria-current={activo === 'rubros' ? 'page' : undefined}>Mis rubros</a>
       <a href="/anunciantes/videos" aria-current={activo === 'videos' ? 'page' : undefined}>Mis videos</a>
+      <a href="/anunciantes/banners" aria-current={activo === 'banners' ? 'page' : undefined}>Mis banners</a>
     </nav>
   )}
 </header>

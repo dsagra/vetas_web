@@ -27,6 +27,11 @@ export const uploadNoticia = multer({
   limits: { fileSize: 10 * MB },
 }).single('imagen');
 
+export const uploadBanner = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * MB },
+}).single('imagen');
+
 /** Multer corre antes del handler del controller; si falla (archivo demasiado grande, etc.) se responde
  *  acá con el mismo formato JSON que el resto de la API, en vez de dejar que llegue al error handler
  *  genérico de Express. Se usa como `conSubida(uploadProducto)`, `conSubida(uploadLogo)`, etc. */

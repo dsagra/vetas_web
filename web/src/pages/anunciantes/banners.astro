@@ -1,0 +1,237 @@
+---
+import Base from '../../layouts/Base.astro';
+import AnunciantesTopbar from '../../components/AnunciantesTopbar.astro';
+import '../../styles/anunciantes.css';
+---
+<Base lang="es" title="Mis banners" canonicalPath="/anunciantes/banners" section="none" noindex chrome={false}>
+  <AnunciantesTopbar activo="banners" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="banners-contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Mis banners</h1>
+          <p class="anun-subtitle">Los banners que se muestran en vetas.com, con sus impresiones y clics.</p>
+        </div>
+        <a href="/anunciantes/panel" class="anun-btn-secundario">Volver a estadísticas</a>
+      </div>
+
+      <div class="anun-productos-toolbar">
+        <span class="anun-productos-contador" id="contador"></span>
+        <button type="button" id="btn-agregar" class="anun-btn-agregar">+ Subir banner nuevo</button>
+      </div>
+
+      <div id="lista" class="anun-banners-lista"></div>
+      <div id="vacio" class="anun-vacio-productos" hidden>
+        <p>No tenés ningún banner activo. Subí uno con el botón de arriba.</p>
+      </div>
+
+      <div id="form-wrap" class="anun-perfil-grupo" hidden>
+        <h2>Subir banner nuevo</h2>
+        <p class="anun-banner-medidas">
+          <strong>Medidas recomendadas:</strong> banner grande (portada) de <strong>1200 px de ancho</strong>; banner chico de
+          <strong>348 px de ancho</strong>. La altura la elegís vos: la imagen se ajusta al ancho sin deformarse. Formatos JPG, PNG o WEBP, hasta 10 MB.
+          El banner se publica en el sitio en alrededor de un minuto.
+        </p>
+        <form id="form-banner">
+          <div class="anun-perfil-campos">
+            <div class="anun-perfil-campo full">
+              <label for="imagen">Imagen *</label>
+              <input type="file" id="imagen" accept="image/jpeg,image/png,image/webp" required />
+              <img id="preview" class="anun-banner-img" hidden alt="Vista previa del banner" />
+              <span id="medidas-archivo" class="anun-archivo-actual"></span>
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="posicion">Tamaño *</label>
+              <select id="posicion" required>
+                <option value="cuerpo">Chico (348 px de ancho)</option>
+                <option value="hero">Grande de portada (1200 px de ancho)</option>
+              </select>
+            </div>
+            <div class="anun-perfil-campo">
+              <label for="idioma">Idioma *</label>
+              <select id="idioma" required>
+                <option value="ES">Español</option>
+                <option value="EN">Inglés</option>
+                <option value="BR">Portugués</option>
+              </select>
+            </div>
+            <div class="anun-perfil-campo full">
+              <label for="enlace">Enlace al hacer clic (opcional)</label>
+              <input type="url" id="enlace" maxlength="500" placeholder="https://www.tuempresa.com" />
+              <span class="anun-archivo-actual">Si lo dejás vacío, el banner lleva a tu ficha en la Guía VETAS.</span>
+            </div>
+          </div>
+          <div class="anun-perfil-acciones">
+            <button type="submit" id="btn-subir" class="anun-perfil-guardar">Subir banner</button>
+            <button type="button" id="btn-cancelar" class="anun-btn-secundario">Cancelar</button>
+            <span id="msg" class="anun-perfil-msg" role="status"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden>
+      <p>No pudimos cargar tus banners. Probá recargar la página en un momento.</p>
+    </div>
+  </div>
+
+  <script>
+    interface Banner {
+      id: number;
+      url: string;
+      enlace: string | null;
+      ancho: number;
+      alto: number;
+      posicion: 'hero' | 'cuerpo';
+      idioma: string;
+      impresiones: number;
+      clics: number;
+      impresiones30: number;
+      clics30: number;
+    }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const num = (n: number) => n.toLocaleString('es-AR');
+    const ctr = (clics: number, imp: number) => (imp > 0 ? `${((clics / imp) * 100).toFixed(2).replace('.', ',')} %` : '—');
+    const IDIOMA: Record<string, string> = { ES: 'Español', SP: 'Español', EN: 'Inglés', BR: 'Portugués' };
+    const LIMITE = 6;
+
+    let banners: Banner[] = [];
+
+    function renderLista() {
+      $('contador').textContent = banners.length === 1 ? '1 banner activo' : `${banners.length} banners activos (máximo ${LIMITE})`;
+      $('vacio').hidden = banners.length > 0;
+      $('lista').innerHTML = banners
+        .map(
+          (b) => `
+        <div class="anun-banner-item">
+          <img class="anun-banner-img ${b.posicion === 'cuerpo' ? 'chico' : ''}" src="${escapar(b.url)}" alt="Tu banner" loading="lazy" />
+          <div class="anun-banner-meta">
+            <span><strong>${b.posicion === 'hero' ? 'Grande (portada)' : 'Chico'}</strong></span>
+            <span>Idioma: ${IDIOMA[b.idioma] ?? escapar(b.idioma)}</span>
+            <span>${b.enlace ? `Enlace: <a href="${escapar(b.enlace)}" target="_blank" rel="noopener">${escapar(b.enlace)}</a>` : 'Lleva a tu ficha en la Guía VETAS'}</span>
+          </div>
+          <div class="anun-banner-stats">
+            <div class="anun-banner-stat"><b>${num(b.impresiones30)}</b><span>Impresiones (30 días)</span></div>
+            <div class="anun-banner-stat"><b>${num(b.clics30)}</b><span>Clics (30 días)</span></div>
+            <div class="anun-banner-stat"><b>${ctr(b.clics30, b.impresiones30)}</b><span>CTR (30 días)</span></div>
+            <div class="anun-banner-stat"><b>${num(b.impresiones)}</b><span>Impresiones totales</span></div>
+            <div class="anun-banner-stat"><b>${num(b.clics)}</b><span>Clics totales</span></div>
+          </div>
+          <div class="anun-banner-acciones">
+            <button type="button" class="eliminar" data-id="${b.id}">Eliminar</button>
+          </div>
+        </div>`
+        )
+        .join('');
+    }
+
+    async function cargar() {
+      const res = await fetch('/api/anunciantes/mis-banners');
+      if (res.status === 401) {
+        window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+      if (!res.ok) throw new Error('sin datos');
+      banners = (await res.json()).data as Banner[];
+      renderLista();
+      $('cargando').hidden = true;
+      $('banners-contenido').hidden = false;
+    }
+
+    const msg = $('msg');
+    const imagen = $('imagen') as HTMLInputElement;
+    const preview = $('preview') as HTMLImageElement;
+
+    imagen.addEventListener('change', () => {
+      const f = imagen.files?.[0];
+      if (!f) {
+        preview.hidden = true;
+        $('medidas-archivo').textContent = '';
+        return;
+      }
+      const url = URL.createObjectURL(f);
+      preview.onload = () => {
+        $('medidas-archivo').textContent = `Tu imagen mide ${preview.naturalWidth} × ${preview.naturalHeight} px.`;
+        const ancho = ($('posicion') as HTMLSelectElement).value === 'hero' ? 1200 : 348;
+        if (preview.naturalWidth < ancho) $('medidas-archivo').textContent += ` Es más angosta que ${ancho} px: se va a ver con menos calidad.`;
+        URL.revokeObjectURL(url);
+      };
+      preview.src = url;
+      preview.hidden = false;
+    });
+
+    $('btn-agregar').addEventListener('click', () => {
+      if (banners.length >= LIMITE) {
+        alert(`Llegaste al máximo de ${LIMITE} banners. Eliminá alguno para poder subir otro.`);
+        return;
+      }
+      msg.textContent = '';
+      $('form-wrap').hidden = false;
+      $('form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('btn-cancelar').addEventListener('click', () => {
+      ($('form-banner') as HTMLFormElement).reset();
+      preview.hidden = true;
+      $('medidas-archivo').textContent = '';
+      $('form-wrap').hidden = true;
+    });
+
+    $('form-banner').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = imagen.files?.[0];
+      if (!f) return;
+      const btn = $('btn-subir') as HTMLButtonElement;
+      btn.disabled = true;
+      msg.textContent = 'Subiendo…';
+      msg.className = 'anun-perfil-msg';
+      const fd = new FormData();
+      fd.append('imagen', f);
+      fd.append('posicion', ($('posicion') as HTMLSelectElement).value);
+      fd.append('idioma', ($('idioma') as HTMLSelectElement).value);
+      fd.append('enlace', ($('enlace') as HTMLInputElement).value.trim());
+      try {
+        const res = await fetch('/api/anunciantes/mis-banners', { method: 'POST', body: fd });
+        const json = await res.json();
+        if (!res.ok) {
+          msg.textContent = json.message || 'No se pudo subir el banner.';
+          msg.className = 'anun-perfil-msg error';
+          return;
+        }
+        ($('form-banner') as HTMLFormElement).reset();
+        preview.hidden = true;
+        $('medidas-archivo').textContent = '';
+        $('form-wrap').hidden = true;
+        await cargar();
+      } catch {
+        msg.textContent = 'No se pudo subir el banner. Probá de nuevo.';
+        msg.className = 'anun-perfil-msg error';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('lista').addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest('button.eliminar') as HTMLButtonElement | null;
+      if (!b) return;
+      if (!confirm('¿Eliminar este banner? Deja de mostrarse en el sitio.')) return;
+      b.disabled = true;
+      try {
+        const res = await fetch(`/api/anunciantes/mis-banners/${b.dataset.id}/eliminar`, { method: 'POST' });
+        if (!res.ok) throw new Error();
+        await cargar();
+      } catch {
+        b.disabled = false;
+        alert('No se pudo eliminar el banner. Probá de nuevo.');
+      }
+    });
+
+    cargar().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

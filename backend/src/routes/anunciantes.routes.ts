@@ -4,6 +4,7 @@ import { conSubida, conSubidaLogo, rubros, productos, crear, actualizar, elimina
 import { conSubidaNoticia, noticias, crear as crearNoticia, actualizar as actualizarNoticia, eliminar as eliminarNoticia } from '../controllers/anunciante-noticias.controller';
 import { rubrosGuia, guardarRubrosGuia } from '../controllers/anunciante-rubros.controller';
 import { videos, crear as crearVideo, actualizar as actualizarVideo, eliminar as eliminarVideo } from '../controllers/anunciante-videos.controller';
+import { conSubidaBanner, misBanners, subirBanner, borrarBanner } from '../controllers/anunciante-banners.controller';
 import { requireAnunciante } from '../middlewares/anuncianteAuth';
 import { requireAdminKey } from '../middlewares/adminAuth';
 
@@ -55,6 +56,13 @@ router.get('/videos', requireAnunciante, videos);
 router.post('/videos', requireAnunciante, crearVideo);
 router.post('/videos/:id', requireAnunciante, actualizarVideo);
 router.post('/videos/:id/eliminar', requireAnunciante, eliminarVideo);
+
+// "Mis banners": ver los banners propios con sus estadísticas, borrarlos (baja lógica) y subir uno nuevo.
+// Distinto de GET /banners de arriba (esa es solo la tabla de estadísticas del panel). POST y no DELETE por la
+// misma regla de Apache de siempre.
+router.get('/mis-banners', requireAnunciante, misBanners);
+router.post('/mis-banners', requireAnunciante, conSubidaBanner, subirBanner);
+router.post('/mis-banners/:id/eliminar', requireAnunciante, borrarBanner);
 
 // Admin únicamente: así se da de alta o se resetea el acceso de un cliente
 router.post('/:id/password', requireAdminKey, asignarPassword);

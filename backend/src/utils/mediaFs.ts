@@ -23,6 +23,12 @@ export class NotasDirNoConfigurado extends Error {
   }
 }
 
+export class BannersDirNoConfigurado extends Error {
+  constructor() {
+    super('BANNERS_DIR no está configurado: no se pueden subir banners todavía.');
+  }
+}
+
 const dirOMuere = (): string => {
   if (!config.media.clientesDir) throw new ClientesDirNoConfigurado();
   return config.media.clientesDir;
@@ -144,4 +150,22 @@ export const borrarFotoNoticia = (notaId: number): void => {
   } catch {
     // ya no estaba o NOTAS_DIR no está configurado: no es un error que deba frenar el borrado del registro
   }
+};
+
+/** Guarda un banner nuevo de un anunciante. Conserva la proporción: solo lo lleva al ancho que usa el sitio
+ *  (hero 1200 px, cuerpo 348 px = el doble de los 174 que se muestran, para pantallas retina) y devuelve el
+ *  nombre del archivo y el alto resultante. El nombre es único (cliente + hora): no pisa banners anteriores. */
+export const guardarBanner = async (clienteId: number, buf: Buffer, ancho: number): Promise<{ archivo: string; alto: number }> => {
+  if (!config.media.bannersDir) throw new BannersDirNoConfigurado();
+  const sharp = await cargarSharp();
+  if (!sharp) throw new Error('sharp no está disponible: no se puede procesar el banner');
+  const { data, info } = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 })
+    .rotate()
+    .flatten({ background: '#ffffff' })
+    .resize({ width: ancho })
+    .jpeg({ quality: 88 })
+    .toBuffer({ resolveWithObject: true });
+  const archivo = `c${clienteId}_${Date.now()}.jpg`;
+  escribirAtomico(path.join(config.media.bannersDir, archivo), data);
+  return { archivo, alto: info.height };
 };

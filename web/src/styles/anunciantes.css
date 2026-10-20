@@ -293,3 +293,19 @@
 .anun-crop-contenedor { height: min(50vh, 420px); background: #eef1ea; overflow: hidden; }
 .anun-crop-contenedor img { display: block; max-width: 100%; }
 @media (max-width: 480px) { .anun-crop-modal-inner { padding: 16px; } .anun-crop-contenedor { height: 40vh; } }
+
+/* "Mis banners" */
+.anun-banners-lista { display: grid; gap: 18px; margin-bottom: 32px; }
+.anun-banner-item { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 14px; }
+.anun-banner-img { display: block; width: 100%; max-width: 600px; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #eef1ea; }
+.anun-banner-img.chico { max-width: 240px; }
+.anun-banner-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; color: var(--ink-soft); }
+.anun-banner-meta strong { color: var(--ink); }
+.anun-banner-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.anun-banner-stat { background: #f4f6f0; border-radius: var(--radius); padding: 10px 12px; }
+.anun-banner-stat b { display: block; font-family: var(--serif); font-size: 1.3rem; color: var(--forest); }
+.anun-banner-stat span { font-size: 0.78rem; color: var(--ink-soft); }
+.anun-banner-acciones { display: flex; gap: 8px; }
+.anun-banner-acciones button { padding: 7px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; cursor: pointer; font: inherit; font-size: 0.85rem; }
+.anun-banner-acciones button.eliminar:hover { border-color: #b3261e; color: #b3261e; }
+.anun-banner-medidas { font-size: 0.85rem; color: var(--ink-soft); background: #f4f6f0; border-radius: var(--radius); padding: 10px 12px; margin: 0 0 14px; }

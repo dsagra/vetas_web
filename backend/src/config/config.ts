@@ -23,6 +23,8 @@ interface Config {
     /** Carpeta local con las fotos de noticias (public_html/notas). Sin esto, "Mis noticias" no puede
      *  guardar la foto de portada de una noticia nueva. */
     notasDir: string | null;
+    /** Carpeta local con los banners (public_html/banners). Sin esto, "Mis banners" no puede subir banners nuevos. */
+    bannersDir: string | null;
   };
   /** Carpeta local con las revistas (public_html/revista); si no se define, se leen por HTTP */
   revistas: {
@@ -93,6 +95,7 @@ const config: Config = {
     baseUrl: process.env.MEDIA_BASE_URL || 'https://www.vetas.com',
     clientesDir: process.env.CLIENTES_DIR || null,
     notasDir: process.env.NOTAS_DIR || null,
+    bannersDir: process.env.BANNERS_DIR || null,
   },
   revistas: {
     dir: process.env.REVISTAS_DIR || null,
