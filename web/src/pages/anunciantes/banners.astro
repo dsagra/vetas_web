@@ -30,9 +30,9 @@ import '../../styles/anunciantes.css';
       <div id="form-wrap" class="anun-perfil-grupo" hidden>
         <h2>Subir banner nuevo</h2>
         <p class="anun-banner-medidas">
-          <strong>Medidas recomendadas:</strong> banner grande (portada) de <strong>1200 px de ancho</strong>; banner chico de
-          <strong>348 px de ancho</strong>. La altura la elegís vos: la imagen se ajusta al ancho sin deformarse. Formatos JPG, PNG o WEBP, hasta 10 MB.
-          El banner se publica en el sitio en alrededor de un minuto.
+          <strong>Medidas:</strong> banner grande (portada) de <strong>1200 × 200 px</strong>; banner chico de
+          <strong>348 × 200 px</strong>. Si preparás la imagen al doble de tamaño (2400 × 400 o 696 × 400 px) se ve más nítida en pantallas retina.
+          Formatos JPG, PNG o WEBP, hasta 10 MB. El banner se publica en el sitio en alrededor de un minuto.
         </p>
         <form id="form-banner">
           <div class="anun-perfil-campos">
@@ -45,8 +45,8 @@ import '../../styles/anunciantes.css';
             <div class="anun-perfil-campo">
               <label for="posicion">Tamaño *</label>
               <select id="posicion" required>
-                <option value="cuerpo">Chico (348 px de ancho)</option>
-                <option value="hero">Grande de portada (1200 px de ancho)</option>
+                <option value="cuerpo">Chico (348 × 200 px)</option>
+                <option value="hero">Grande de portada (1200 × 200 px)</option>
               </select>
             </div>
             <div class="anun-perfil-campo">
@@ -155,14 +155,19 @@ import '../../styles/anunciantes.css';
       }
       const url = URL.createObjectURL(f);
       preview.onload = () => {
-        $('medidas-archivo').textContent = `Tu imagen mide ${preview.naturalWidth} × ${preview.naturalHeight} px.`;
-        const ancho = ($('posicion') as HTMLSelectElement).value === 'hero' ? 1200 : 348;
-        if (preview.naturalWidth < ancho) $('medidas-archivo').textContent += ` Es más angosta que ${ancho} px: se va a ver con menos calidad.`;
+        const hero = ($('posicion') as HTMLSelectElement).value === 'hero';
+        const [aw, al] = hero ? [1200, 200] : [348, 200];
+        const w = preview.naturalWidth;
+        const h = preview.naturalHeight;
+        const ok = Math.abs(w / h - aw / al) / (aw / al) <= 0.03;
+        $('medidas-archivo').textContent = `Tu imagen mide ${w} × ${h} px. ` + (ok ? (w < aw ? `Es más chica que ${aw} × ${al} px: se va a ver con menos calidad.` : 'La proporción es correcta.') : `No tiene la proporción de ${aw} × ${al} px: no se va a poder subir.`);
         URL.revokeObjectURL(url);
       };
       preview.src = url;
       preview.hidden = false;
     });
+
+    ($('posicion') as HTMLSelectElement).addEventListener('change', () => imagen.dispatchEvent(new Event('change')));
 
     $('btn-agregar').addEventListener('click', () => {
       if (banners.length >= LIMITE) {

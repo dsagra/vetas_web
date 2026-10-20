@@ -8,7 +8,7 @@
  */
 import { QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
-import { guardarBanner } from '../utils/mediaFs';
+import { guardarBanner, BannerMedidaIncorrecta } from '../utils/mediaFs';
 import { urlBanner } from './banners.service';
 
 export class ValidacionBanner extends Error {}
@@ -23,6 +23,7 @@ export type PosicionBannerAnunciante = 'hero' | 'cuerpo';
 
 /** Anchos con los que el sitio busca cada posición (ver CONFIG_ID/anchoOk en banners.service.ts y HomeView). */
 const ANCHO: Record<PosicionBannerAnunciante, number> = { hero: 1200, cuerpo: 348 };
+const ALTO: Record<PosicionBannerAnunciante, number> = { hero: 200, cuerpo: 200 };
 const IDIOMAS = ['ES', 'EN', 'BR'] as const;
 const MAX_ACTIVOS = 6;
 
@@ -122,7 +123,14 @@ export const crearBannerAnunciante = async (
   if (Number(activos) >= MAX_ACTIVOS) throw new LimiteBannersAlcanzado(MAX_ACTIVOS);
 
   const ancho = ANCHO[posicion];
-  const { archivo, alto } = await guardarBanner(clienteId, imagen, ancho);
+  const alto = ALTO[posicion];
+  let archivo: string;
+  try {
+    ({ archivo } = await guardarBanner(clienteId, imagen, ancho, alto));
+  } catch (error) {
+    if (error instanceof BannerMedidaIncorrecta) throw new ValidacionBanner(error.message);
+    throw error;
+  }
 
   // La rotación muestra primero al que tiene menos exposiciones: uno nuevo con 0 monopolizaría el lugar hasta
   // alcanzar a los demás. Arranca parejo con el menos expuesto de su misma medida.

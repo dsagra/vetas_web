@@ -152,20 +152,29 @@ export const borrarFotoNoticia = (notaId: number): void => {
   }
 };
 
-/** Guarda un banner nuevo de un anunciante. Conserva la proporción: solo lo lleva al ancho que usa el sitio
- *  (hero 1200 px, cuerpo 348 px = el doble de los 174 que se muestran, para pantallas retina) y devuelve el
- *  nombre del archivo y el alto resultante. El nombre es único (cliente + hora): no pisa banners anteriores. */
-export const guardarBanner = async (clienteId: number, buf: Buffer, ancho: number): Promise<{ archivo: string; alto: number }> => {
+export class BannerMedidaIncorrecta extends Error {}
+
+/** Guarda un banner nuevo de un anunciante en la medida exacta que usa el sitio (ancho x alto). La imagen tiene
+ *  que tener esa proporción (tolerancia del 3 %): se rechaza en vez de recortarla o deformarla, así el cliente no
+ *  se encuentra con un banner cortado. Devuelve el nombre del archivo, único (cliente + hora): no pisa anteriores. */
+export const guardarBanner = async (clienteId: number, buf: Buffer, ancho: number, alto: number): Promise<{ archivo: string }> => {
   if (!config.media.bannersDir) throw new BannersDirNoConfigurado();
   const sharp = await cargarSharp();
   if (!sharp) throw new Error('sharp no está disponible: no se puede procesar el banner');
-  const { data, info } = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 })
+  const meta = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 }).metadata();
+  const girada = (meta.orientation ?? 1) >= 5; // fotos de celular guardadas de costado: el ancho y el alto se intercambian
+  const w = (girada ? meta.height : meta.width) ?? 0;
+  const h = (girada ? meta.width : meta.height) ?? 0;
+  if (!w || !h || Math.abs(w / h - ancho / alto) / (ancho / alto) > 0.03) {
+    throw new BannerMedidaIncorrecta(`La imagen mide ${w} × ${h} px y no tiene la proporción del banner (${ancho} × ${alto} px). Preparala en esa medida o en una proporcional (por ejemplo ${ancho * 2} × ${alto * 2} px).`);
+  }
+  const data = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 })
     .rotate()
     .flatten({ background: '#ffffff' })
-    .resize({ width: ancho })
+    .resize(ancho, alto, { fit: 'fill' })
     .jpeg({ quality: 88 })
-    .toBuffer({ resolveWithObject: true });
+    .toBuffer();
   const archivo = `c${clienteId}_${Date.now()}.jpg`;
   escribirAtomico(path.join(config.media.bannersDir, archivo), data);
-  return { archivo, alto: info.height };
+  return { archivo };
 };
