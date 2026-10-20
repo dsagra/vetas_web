@@ -32,7 +32,7 @@ import '../../styles/anunciantes.css';
         <p class="anun-banner-medidas">
           <strong>Medidas:</strong> banner grande (portada) de <strong>1200 × 200 px</strong>; banner chico de
           <strong>348 × 200 px</strong>. Si preparás la imagen al doble de tamaño (2400 × 400 o 696 × 400 px) se ve más nítida en pantallas retina.
-          Formatos JPG, PNG, WEBP o GIF (los GIF animados conservan la animación), hasta 10 MB. El banner se publica en el sitio en alrededor de un minuto.
+          Formatos JPG, PNG, WEBP o GIF (los GIF animados conservan la animación y pueden pesar hasta 1 MB), el resto hasta 10 MB. El banner se publica en el sitio en alrededor de un minuto.
         </p>
         <form id="form-banner">
           <div class="anun-perfil-campos">
@@ -161,6 +161,7 @@ import '../../styles/anunciantes.css';
         const h = preview.naturalHeight;
         const ok = Math.abs(w / h - aw / al) / (aw / al) <= 0.03;
         $('medidas-archivo').textContent = `Tu imagen mide ${w} × ${h} px. ` + (ok ? (w < aw ? `Es más chica que ${aw} × ${al} px: se va a ver con menos calidad.` : 'La proporción es correcta.') : `No tiene la proporción de ${aw} × ${al} px: no se va a poder subir.`);
+        if (f.type === 'image/gif' && f.size > 1024 * 1024) $('medidas-archivo').textContent += ' Ojo: el GIF pesa más de 1 MB y puede ser rechazado.';
         URL.revokeObjectURL(url);
       };
       preview.src = url;

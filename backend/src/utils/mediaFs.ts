@@ -157,6 +157,9 @@ export const borrarFotoNoticia = (notaId: number): void => {
 
 export class BannerMedidaIncorrecta extends Error {}
 
+/** Tope del GIF ya ajustado a la medida del banner: la home carga varios banners juntos y un GIF pesado la vuelve lenta. */
+export const GIF_BANNER_MAX_BYTES = 1024 * 1024;
+
 /** Guarda un banner nuevo de un anunciante en la medida exacta que usa el sitio (ancho x alto). La imagen tiene
  *  que tener esa proporción (tolerancia del 3 %): se rechaza en vez de recortarla o deformarla, así el cliente no
  *  se encuentra con un banner cortado. Devuelve el nombre del archivo, único (cliente + hora): no pisa anteriores. */
@@ -179,6 +182,9 @@ export const guardarBanner = async (clienteId: number, buf: Buffer, ancho: numbe
   // El GIF se guarda como GIF (conserva la animación); el resto, como JPG
   const base = abrir().rotate().resize(ancho, alto, { fit: 'fill' });
   const data = esGif ? await base.gif().toBuffer() : await base.flatten({ background: '#ffffff' }).jpeg({ quality: 88 }).toBuffer();
+  if (esGif && data.length > GIF_BANNER_MAX_BYTES) {
+    throw new BannerMedidaIncorrecta(`El GIF pesa ${(data.length / 1024 / 1024).toFixed(1).replace('.', ',')} MB una vez ajustado a la medida del banner y el máximo es 1 MB. Reducí la cantidad de cuadros, los colores o la duración de la animación.`);
+  }
   const archivo = `c${clienteId}_${Date.now()}.${esGif ? 'gif' : 'jpg'}`;
   escribirAtomico(path.join(config.media.bannersDir, archivo), data);
   return { archivo };
