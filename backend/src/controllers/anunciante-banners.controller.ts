@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { successResponse, errorResponse } from '../utils/response.utils';
-import { BannersDirNoConfigurado, pareceImagen } from '../utils/mediaFs';
+import { BannersDirNoConfigurado, pareceImagen, pareceGif } from '../utils/mediaFs';
 import { uploadBanner, conSubida as envolverSubida } from '../middlewares/upload';
 import {
   listarBannersAnunciante,
@@ -34,7 +34,7 @@ export const misBanners = async (req: Request, res: Response) => {
 export const subirBanner = async (req: Request, res: Response) => {
   const buf = req.file?.buffer;
   if (!buf) return res.status(400).json(errorResponse('Falta la imagen del banner'));
-  if (!pareceImagen(buf)) return res.status(400).json(errorResponse('El archivo no parece una imagen válida (JPG, PNG o WEBP)'));
+  if (!pareceImagen(buf) && !pareceGif(buf)) return res.status(400).json(errorResponse('El archivo no parece una imagen válida (JPG, PNG, WEBP o GIF)'));
   try {
     const id = await crearBannerAnunciante(
       req.anunciante!.id,

@@ -71,6 +71,9 @@ const WEBP = Buffer.from('WEBP', 'ascii');
 export const pareceImagen = (buf: Buffer): boolean =>
   buf.subarray(0, 3).equals(JPEG) || buf.subarray(0, 4).equals(PNG) || (buf.subarray(0, 4).equals(RIFF) && buf.subarray(8, 12).equals(WEBP));
 
+/** GIF (GIF87a / GIF89a). Solo lo aceptan los banners: el resto de las subidas siguen siendo JPG, PNG o WEBP. */
+export const pareceGif = (buf: Buffer): boolean => buf.subarray(0, 4).toString('ascii') === 'GIF8';
+
 export const parecePdf = (buf: Buffer): boolean => buf.subarray(0, 4).toString('ascii') === '%PDF';
 
 /** Guarda la foto de un producto como {id}.jpg (mismo nombre que ya usa el sitio como fallback cuando
@@ -161,20 +164,22 @@ export const guardarBanner = async (clienteId: number, buf: Buffer, ancho: numbe
   if (!config.media.bannersDir) throw new BannersDirNoConfigurado();
   const sharp = await cargarSharp();
   if (!sharp) throw new Error('sharp no está disponible: no se puede procesar el banner');
-  const meta = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 }).metadata();
+  const esGif = pareceGif(buf);
+  // animated: un GIF animado se lee entero (todos los cuadros apilados); height de metadata es el de un cuadro: pageHeight
+  const abrir = () => sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000, animated: esGif });
+  const meta = await abrir().metadata();
   const girada = (meta.orientation ?? 1) >= 5; // fotos de celular guardadas de costado: el ancho y el alto se intercambian
-  const w = (girada ? meta.height : meta.width) ?? 0;
-  const h = (girada ? meta.width : meta.height) ?? 0;
+  const wBase = meta.width ?? 0;
+  const hBase = (esGif ? meta.pageHeight : meta.height) ?? 0;
+  const w = girada ? hBase : wBase;
+  const h = girada ? wBase : hBase;
   if (!w || !h || Math.abs(w / h - ancho / alto) / (ancho / alto) > 0.03) {
     throw new BannerMedidaIncorrecta(`La imagen mide ${w} × ${h} px y no tiene la proporción del banner (${ancho} × ${alto} px). Preparala en esa medida o en una proporcional (por ejemplo ${ancho * 2} × ${alto * 2} px).`);
   }
-  const data = await sharp(buf, { failOn: 'none', limitInputPixels: 60_000_000 })
-    .rotate()
-    .flatten({ background: '#ffffff' })
-    .resize(ancho, alto, { fit: 'fill' })
-    .jpeg({ quality: 88 })
-    .toBuffer();
-  const archivo = `c${clienteId}_${Date.now()}.jpg`;
+  // El GIF se guarda como GIF (conserva la animación); el resto, como JPG
+  const base = abrir().rotate().resize(ancho, alto, { fit: 'fill' });
+  const data = esGif ? await base.gif().toBuffer() : await base.flatten({ background: '#ffffff' }).jpeg({ quality: 88 }).toBuffer();
+  const archivo = `c${clienteId}_${Date.now()}.${esGif ? 'gif' : 'jpg'}`;
   escribirAtomico(path.join(config.media.bannersDir, archivo), data);
   return { archivo };
 };
