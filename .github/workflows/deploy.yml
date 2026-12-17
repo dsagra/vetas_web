@@ -21,6 +21,8 @@ jobs:
       FTP_HOST: ${{ vars.FTP_HOST }}
       FTP_USER: ${{ vars.FTP_USER }}
       FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      # lftp lee la contraseña de acá (--env-password): así caracteres como ; ( ) " no se interpretan como comandos.
+      LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
       # Rutas vistas desde la raíz de la cuenta FTP (la cuenta apunta a /home/vetas).
       WEB_DIR: ${{ vars.WEB_APP_DIR || '/vetas-web' }}
       BACKEND_DIR: ${{ vars.BACKEND_APP_DIR || '/api' }}
@@ -57,7 +59,7 @@ jobs:
           set ssl:verify-certificate yes
           set net:max-retries 3
           set net:timeout 30
-          open -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST"
+          open --env-password -u "$FTP_USER" "$FTP_HOST"
           mirror -R --delete --parallel=4 backend/dist $BACKEND_DIR/dist
           put -O $BACKEND_DIR backend/package.json backend/package-lock.json
           mirror -R --delete --parallel=4 web/dist $WEB_DIR/dist
@@ -74,7 +76,7 @@ jobs:
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           set net:max-retries 3
-          open -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST"
+          open --env-password -u "$FTP_USER" "$FTP_HOST"
           get $HTML_DIR/.htaccess -o /tmp/htaccess.actual
           EOF
           sed -i 's/^ *//' /tmp/ht1.lftp
@@ -84,7 +86,7 @@ jobs:
             echo "set ftp:ssl-force true"
             echo "set ftp:ssl-protect-data true"
             echo "set net:max-retries 3"
-            echo "open -u \"$FTP_USER\",\"$FTP_PASSWORD\" \"$FTP_HOST\""
+            echo "open --env-password -u \"$FTP_USER\" \"$FTP_HOST\""
             [ -f /tmp/htaccess.actual ] && echo "put /tmp/htaccess.actual -o $HTML_DIR/.htaccess.bak"
             echo "put .htaccess -o $HTML_DIR/.htaccess"
           } > /tmp/ht2.lftp
@@ -99,7 +101,7 @@ jobs:
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           set net:max-retries 3
-          open -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST"
+          open --env-password -u "$FTP_USER" "$FTP_HOST"
           mkdir -p $WEB_DIR/tmp
           put /tmp/restart.txt -o $WEB_DIR/tmp/restart.txt
           mkdir -p $BACKEND_DIR/tmp

@@ -23,7 +23,7 @@ La clave `vetas_deploy` que se importó en cPanel (*Acceso SSH*) no se usa: se p
 ### 1. Cuenta FTP solo para deploy
 cPanel → **Cuentas FTP → Agregar cuenta FTP**:
 - Nombre de usuario: `deploy` (queda `deploy@vetas.com`).
-- Contraseña: generá una larga con el botón *Generador de contraseñas* y guardala (se usa en el paso 2). Que tenga solo letras y números: las comillas o barras rompen el script de subida.
+- Contraseña: generá una larga con el botón *Generador de contraseñas* y guardala (se usa en el paso 2).
 - **Directorio:** `/home/vetas` (la raíz, así llega a `vetas-web`, `api` y `public_html`). Es amplio: por eso la
   cuenta es exclusiva de este deploy y la contraseña vive solo en los secretos de GitHub.
 - Cuota: ilimitada.
@@ -35,7 +35,7 @@ cPanel → **Cuentas FTP → Agregar cuenta FTP**:
 **Variables**
 | Variable | Valor |
 |---|---|
-| `FTP_HOST` | `www.vetas.com` (el servidor FTP) |
+| `FTP_HOST` | `cra4.toservers.com` (el servidor FTP; **no** `www.vetas.com`: su certificado TLS es de `*.toservers.com` y no coincidiría) |
 | `FTP_USER` | `deploy@vetas.com` |
 
 Opcionales (ya tienen valor por defecto): `WEB_APP_DIR` (`/vetas-web`), `BACKEND_APP_DIR` (`/api`),
