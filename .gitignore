@@ -24,3 +24,8 @@ Thumbs.db
 
 # Credenciales del backup (nunca al repositorio)
 .vetas_backup.cnf
+
+# Archivos con claves en texto plano: nunca al repositorio (usar variables de entorno)
+test.pl
+get_asana_sections.sh
+get_asana_section_tasks.sh
