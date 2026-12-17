@@ -1,5 +1,6 @@
-# Deploy a cPanel en cada push a main: compila acá (GitHub), sube por SSH con rsync y reinicia las apps Node.
-# Si algo no compila, NO se sube nada. Configuración de variables y claves: ops/deploy/README.md
+# Deploy a cPanel en cada push a main: compila acá (GitHub), sube por FTPS con lftp y reinicia las apps Node.
+# Si algo no compila, NO se sube nada. Configuración de variables y secretos: ops/deploy/README.md
+# (El hosting no tiene SSH abierto, por eso FTP; si algún día lo habilitan se puede pasar a rsync.)
 name: Deploy
 
 on:
@@ -15,7 +16,15 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      FTP_HOST: ${{ vars.FTP_HOST }}
+      FTP_USER: ${{ vars.FTP_USER }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      # Rutas vistas desde la raíz de la cuenta FTP (la cuenta apunta a /home/vetas).
+      WEB_DIR: ${{ vars.WEB_APP_DIR || '/vetas-web' }}
+      BACKEND_DIR: ${{ vars.BACKEND_APP_DIR || '/api' }}
+      HTML_DIR: ${{ vars.PUBLIC_HTML_DIR || '/public_html' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,64 +44,74 @@ jobs:
           npm ci
           npm run build
 
-      - name: Preparar SSH
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Instalar lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
-      - name: Subir backend
-        env:
-          H: ${{ vars.DEPLOY_HOST }}
-          U: ${{ vars.DEPLOY_USER }}
-          P: ${{ vars.DEPLOY_PORT || '22' }}
-          DIR: ${{ vars.BACKEND_APP_DIR }}
+      - name: Subir backend y web
         run: |
-          SSH="ssh -i ~/.ssh/deploy_key -p $P -o StrictHostKeyChecking=yes"
-          # --delete solo dentro de dist/: no toca .env, logs/ ni node_modules del servidor.
-          rsync -az --delete -e "$SSH" backend/dist/ "$U@$H:$DIR/dist/"
-          rsync -az -e "$SSH" backend/package.json backend/package-lock.json "$U@$H:$DIR/"
-
-      - name: Subir web
-        env:
-          H: ${{ vars.DEPLOY_HOST }}
-          U: ${{ vars.DEPLOY_USER }}
-          P: ${{ vars.DEPLOY_PORT || '22' }}
-          DIR: ${{ vars.WEB_APP_DIR }}
-        run: |
-          SSH="ssh -i ~/.ssh/deploy_key -p $P -o StrictHostKeyChecking=yes"
-          rsync -az --delete -e "$SSH" web/dist/ "$U@$H:$DIR/dist/"
-          rsync -az -e "$SSH" web/server.cjs web/package.json web/package-lock.json "$U@$H:$DIR/"
+          # FTP con TLS obligatorio (la contraseña no viaja en claro). --delete solo dentro de dist/: no toca
+          # .env, logs/ ni node_modules del servidor.
+          cat > /tmp/subir.lftp <<EOF
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate yes
+          set net:max-retries 3
+          set net:timeout 30
+          open -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST"
+          mirror -R --delete --parallel=4 backend/dist $BACKEND_DIR/dist
+          put -O $BACKEND_DIR backend/package.json backend/package-lock.json
+          mirror -R --delete --parallel=4 web/dist $WEB_DIR/dist
+          put -O $WEB_DIR web/server.cjs web/package.json web/package-lock.json
+          EOF
+          sed -i 's/^ *//' /tmp/subir.lftp
+          lftp -f /tmp/subir.lftp
+          rm -f /tmp/subir.lftp
 
       - name: Subir .htaccess (con copia de seguridad)
-        env:
-          H: ${{ vars.DEPLOY_HOST }}
-          U: ${{ vars.DEPLOY_USER }}
-          P: ${{ vars.DEPLOY_PORT || '22' }}
-          DIR: ${{ vars.PUBLIC_HTML_DIR }}
         run: |
-          SSH="ssh -i ~/.ssh/deploy_key -p $P -o StrictHostKeyChecking=yes"
-          ssh -i ~/.ssh/deploy_key -p "$P" "$U@$H" "cp -p '$DIR/.htaccess' '$DIR/.htaccess.bak' 2>/dev/null || true"
-          rsync -az -e "$SSH" .htaccess "$U@$H:$DIR/.htaccess"
+          # 1) Bajar el actual (si existe) para dejarlo como .htaccess.bak.
+          cat > /tmp/ht1.lftp <<EOF
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set net:max-retries 3
+          open -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST"
+          get $HTML_DIR/.htaccess -o /tmp/htaccess.actual
+          EOF
+          sed -i 's/^ *//' /tmp/ht1.lftp
+          lftp -f /tmp/ht1.lftp || echo "No había .htaccess previo (o no se pudo leer): se sube igual"
+          # 2) Subir la copia (si se pudo bajar) y el .htaccess nuevo.
+          {
+            echo "set ftp:ssl-force true"
+            echo "set ftp:ssl-protect-data true"
+            echo "set net:max-retries 3"
+            echo "open -u \"$FTP_USER\",\"$FTP_PASSWORD\" \"$FTP_HOST\""
+            [ -f /tmp/htaccess.actual ] && echo "put /tmp/htaccess.actual -o $HTML_DIR/.htaccess.bak"
+            echo "put .htaccess -o $HTML_DIR/.htaccess"
+          } > /tmp/ht2.lftp
+          lftp -f /tmp/ht2.lftp
+          rm -f /tmp/ht1.lftp /tmp/ht2.lftp /tmp/htaccess.actual
 
       - name: Reiniciar apps (Passenger)
-        env:
-          H: ${{ vars.DEPLOY_HOST }}
-          U: ${{ vars.DEPLOY_USER }}
-          P: ${{ vars.DEPLOY_PORT || '22' }}
-          WEB: ${{ vars.WEB_APP_DIR }}
-          BACK: ${{ vars.BACKEND_APP_DIR }}
         run: |
-          ssh -i ~/.ssh/deploy_key -p "$P" "$U@$H" \
-            "mkdir -p '$WEB/tmp' '$BACK/tmp' && touch '$WEB/tmp/restart.txt' '$BACK/tmp/restart.txt'"
+          # Passenger reinicia la app cuando cambia la fecha de tmp/restart.txt.
+          date > /tmp/restart.txt
+          cat > /tmp/restart.lftp <<EOF
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set net:max-retries 3
+          open -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST"
+          mkdir -p $WEB_DIR/tmp
+          put /tmp/restart.txt -o $WEB_DIR/tmp/restart.txt
+          mkdir -p $BACKEND_DIR/tmp
+          put /tmp/restart.txt -o $BACKEND_DIR/tmp/restart.txt
+          EOF
+          sed -i 's/^ *//' /tmp/restart.lftp
+          lftp -f /tmp/restart.lftp
+          rm -f /tmp/restart.lftp /tmp/restart.txt
 
       - name: Verificar que el sitio responde
         run: |
-          sleep 15
+          sleep 20
           for url in https://www.vetas.com/ https://www.vetas.com/api/health; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "$url")
             echo "$url -> $code"
