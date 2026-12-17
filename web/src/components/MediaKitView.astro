@@ -1,0 +1,463 @@
+---
+// Media Kit 2027: el contenido de los seis PDF comerciales maquetado como página, con un PDF por idioma
+// generado desde acá. Cifras, tarifas y calendario salen de esos documentos: al cambiar el kit del año,
+// actualizar acá y correr scripts/media-kit-pdf.sh.
+import Base from '../layouts/Base.astro';
+import { MEDIAKIT_BASE, CONTACT_BASE, type Lang } from '../lib/i18n';
+import esPdf from '../assets/media-kit/vetas-mk2027-es.pdf?url';
+import enPdf from '../assets/media-kit/vetas-mk2027-en.pdf?url';
+import brPdf from '../assets/media-kit/vetas-mk2027-br.pdf?url';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+/** Texto en los tres idiomas, en el orden es / en / br */
+const t = (es: string, en: string, br: string): string => ({ es, en, br })[lang];
+const num = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'es-AR');
+// Por ahora no se publican precios: todas las tarifas muestran esto
+const ask = t('Consultar', 'On request', 'Consultar');
+
+const title = 'Media Kit 2027';
+const lead = t(
+  'Audiencia, calendario editorial, formatos y tarifas para anunciar en VETAS, el medio de la industria forestal, maderera y del mueble desde 1980.',
+  'Audience, editorial calendar, formats and rates to advertise with VETAS, the media for the forestry, woodworking and furniture industry since 1980.',
+  'Audiência, calendário editorial, formatos e preços para anunciar na VETAS, o meio da indústria florestal, madeireira e moveleira desde 1980.',
+);
+
+const index = [
+  { id: 'audiencia', label: t('Audiencia', 'Audience', 'Audiência') },
+  { id: 'red', label: t('Red VETAS', 'VETAS network', 'Rede VETAS') },
+  { id: 'calendario', label: t('Calendario', 'Calendar', 'Calendário') },
+  { id: 'tarifas', label: t('Tarifas', 'Rates', 'Preços') },
+  { id: 'web', label: t('Tu página web', 'Your website', 'Seu site') },
+  { id: 'contacto', label: t('Contacto', 'Contact', 'Contato') },
+  { id: 'descargas', label: t('Descargas', 'Downloads', 'Downloads') },
+];
+
+const stats = [
+  { value: num(1200000), label: t('lectores por año', 'readers per year', 'leitores por ano') },
+  { value: num(450000), label: t('búsquedas por año', 'searches per year', 'buscas por ano') },
+  { value: num(250000), label: t('clics mensuales derivados a anunciantes', 'monthly clicks routed to advertisers', 'cliques mensais direcionados a anunciantes') },
+  { value: `+${num(18000)}`, label: t('seguidores en redes sociales', 'social network followers', 'seguidores nas redes sociais') },
+];
+
+const readers = [
+  [t('Muebles y amoblamientos', 'Furniture & cabinetry', 'Móveis e marcenaria'), 54],
+  [t('Carpintería de obra', 'Millwork', 'Carpintaria'), 12],
+  [t('Aserrado', 'Sawmilling', 'Serraria'), 10],
+  [t('Equipamiento fijo', 'Fixtures building', 'Instalações fixas'), 7],
+  [t('Arquitectos', 'Architects', 'Arquitetos'), 6],
+  [t('Forestal', 'Forestry', 'Florestal'), 6],
+  [t('Asociaciones', 'Associations', 'Associações'), 3],
+  [t('Tapicería', 'Upholstery', 'Estofados'), 2],
+] as const;
+
+const users = [
+  [t('Fabricantes de muebles', 'Furniture manufacturers', 'Fabricantes de móveis'), 36],
+  [t('Amoblamientos', 'Cabinet makers', 'Marceneiros'), 18],
+  [t('Materiales', 'Materials', 'Materiais'), 15],
+  [t('Aserraderos', 'Sawmill', 'Serrarias'), 10],
+  [t('Arquitectos', 'Architects', 'Arquitetos'), 7],
+  [t('Productos de madera', 'Wood products', 'Produtos de madeira'), 6],
+  [t('Forestal', 'Forestry', 'Florestal'), 6],
+  [t('Tapicería', 'Upholstery', 'Estofados'), 2],
+] as const;
+
+const countries = [
+  ['Argentina', 20],
+  [t('Brasil', 'Brazil', 'Brasil'), 19],
+  [t('Estados Unidos', 'United States', 'Estados Unidos'), 19],
+  [t('México', 'Mexico', 'México'), 8],
+  [t('Colombia', 'Colombia', 'Colômbia'), 8],
+  [t('Canadá', 'Canada', 'Canadá'), 5],
+  ['Chile', 5],
+  [t('Perú', 'Peru', 'Peru'), 2],
+  [t('Bolivia', 'Bolivia', 'Bolívia'), 2],
+  [t('Paraguay', 'Paraguay', 'Paraguai'), 2],
+  [t('Uruguay', 'Uruguay', 'Uruguai'), 2],
+  ['Venezuela', 1],
+  [t('Ecuador', 'Ecuador', 'Equador'), 1],
+] as const;
+
+const charts = [
+  { title: t('Lectores de la revista por rubro', 'Magazine readers by subject', 'Leitores da revista por setor'), rows: readers },
+  { title: t('Perfil de usuarios de vetas.com', 'vetas.com user profiles', 'Perfil dos usuários de vetas.com'), rows: users },
+  { title: t('Audiencia por país', 'Audience by country', 'Audiência por país'), rows: countries },
+];
+
+const network = [
+  { name: t('Revista VETAS', 'VETAS Magazine', 'Revista VETAS'), text: t('Edición mensual desde 1980, impresa y digital, en español, inglés y portugués.', 'Published monthly since 1980, in print and digital, in Spanish, English and Portuguese.', 'Edição mensal desde 1980, impressa e digital, em espanhol, inglês e português.') },
+  { name: 'vetas.com', text: t('Buscador trilingüe de la industria, posicionado en los principales motores de búsqueda.', 'The industry’s trilingual search engine, ranked at the top of the main search engines.', 'Buscador trilíngue da indústria, bem posicionado nos principais mecanismos de busca.') },
+  { name: 'Newsletter', text: t('Las últimas noticias y tendencias, cada mes, a más de 100.000 lectores.', 'The latest news and trends, every month, to more than 100,000 readers.', 'As últimas notícias e tendências, todos os meses, para mais de 100.000 leitores.') },
+  { name: 'Facebook', href: 'https://www.facebook.com/vetascom', text: t('Tu empresa en nuestra página y en el grupo “VETAS - El mundo de la Madera y el Mueble”.', 'Your company on our page and in the group “VETAS - El mundo de la Madera y el Mueble”.', 'Sua empresa na nossa página e no grupo “VETAS - El mundo de la Madera y el Mueble”.') },
+  { name: 'Instagram', href: 'https://www.instagram.com/vetascom', text: t('Fotos de tus productos para llegar a tu público por la vista.', 'Pictures of your products, to reach your audience through their eyes.', 'Fotos dos seus produtos para chegar ao seu público pelo olhar.') },
+  { name: 'YouTube', href: 'https://www.youtube.com/vetascom', text: t('Tus videos publicados en nuestro canal.', 'Your videos published on our channel.', 'Seus vídeos publicados no nosso canal.') },
+  { name: 'Twitter', href: 'https://twitter.com/vetascom', text: t('Difusión y promoción de tu empresa.', 'Your company showcased and promoted.', 'Divulgação e promoção da sua empresa.') },
+  { name: 'expoVETAS', href: 'https://www.expovetas.com', text: t('La primera feria digital internacional de la madera, el mueble y el diseño.', 'The first international digital fair for woodworking, furniture and design.', 'A primeira feira digital internacional de madeira, móveis e design.') },
+];
+
+const features = [
+  t('Edición mensual de la revista VETAS', 'Monthly VETAS magazine edition', 'Edição mensal da revista VETAS'),
+  t('Edición bimestral de Muebles & Decoración', 'Bimonthly Furniture & Decoration magazine', 'Edição bimestral de Móveis & Decoração'),
+  t('Disponible en celulares, tablets y laptops', 'Available on mobile phones, tablets and laptops', 'Disponível em celulares, tablets e laptops'),
+  t('Banners digitales con 5.000 impresiones por mes y enlace a tu sitio', 'Custom digital banners shown 5,000 times a month, linked to your website', 'Banners digitais com 5.000 exibições por mês e link para o seu site'),
+  t('Directorio anual de proveedores (febrero) e índice de productos (agosto)', 'Annual suppliers directory (February) and product index (August)', 'Guia anual de fornecedores (fevereiro) e índice de produtos (agosto)'),
+  t('Comunicados de prensa digitales individuales', 'Individual digital press releases', 'Comunicados de imprensa digitais individuais'),
+  t('Promociones en Google, Facebook, YouTube e Instagram', 'Google, Facebook, YouTube and Instagram promotions', 'Promoções no Google, Facebook, YouTube e Instagram'),
+  t('Talleres, conferencias, congresos y tecnoviajes', 'Workshops, conferences, congresses and tech journeys', 'Workshops, conferências, congressos e viagens técnicas'),
+  t('Exposición digital expoVETAS y su shopping', 'expoVETAS digital exhibition and shopping', 'Exposição digital expoVETAS e seu shopping'),
+];
+
+const month = (i: number) => {
+  const name = new Date(Date.UTC(2027, i, 15)).toLocaleDateString(lang === 'br' ? 'pt-BR' : lang === 'en' ? 'en-US' : 'es-AR', { month: 'long', timeZone: 'UTC' });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+/** El cierre de cada edición es el día 20 del mes anterior */
+const closing = (i: number) => {
+  const m = i === 0 ? 12 : i;
+  const y = i === 0 ? 2026 : 2027;
+  return lang === 'en' ? `${m}/20/${y}` : `20/${String(m).padStart(2, '0')}/${y}`;
+};
+
+const issues: { content: string; events?: string }[] = [
+  { content: t('Suplemento de herrajes y accesorios', 'Hardware and accessories supplement', 'Suplemento de ferragens e acessórios') },
+  { content: t('Guía anual de proveedores y compradores', 'Annual supplier’s directory and buyer’s guide', 'Guia anual de fornecedores e compradores') },
+  { content: t('Suplemento de tableros y su tecnología', 'Panels and their technology supplement', 'Suplemento de painéis e sua tecnologia'), events: t('Tecnomueble Internacional (Brasil)', 'Tecnomueble Internacional (Brazil)', 'Tecnomueble Internacional (Brasil)') },
+  { content: t('Suplemento de herramientas de corte', 'Cutting tools supplement', 'Suplemento de ferramentas de corte'), events: t('Salone del Mobile, Milán (13 al 18)', 'Salone del Mobile, Milan (April 13-18)', 'Salone del Mobile, Milão (13 a 18)') },
+  { content: t('Suplemento forestal, aserrado y secado', 'Forestry, sawing and drying supplement', 'Suplemento florestal, serraria e secagem'), events: 'Interzum · Ligna' },
+  { content: t('Suplemento de acabado de superficies', 'Surface finishing supplement', 'Suplemento de acabamento de superfícies'), events: 'Argentina Expo' },
+  { content: t('Suplemento de madera maciza', 'Solid wood supplement', 'Suplemento de madeira maciça'), events: 'Expomueble México · AWFS Las Vegas' },
+  { content: t('Índice anual de productos', 'Annual product directory', 'Índice anual de produtos'), events: t('Tecnomueble Guadalajara (18 al 21) · IWF West', 'Tecnomueble Guadalajara (August 18-21) · IWF West', 'Tecnomueble Guadalajara (18 a 21) · IWF West') },
+  { content: t('Suplemento de herramientas y equipos portátiles', 'Tools and portable equipment supplement', 'Suplemento de ferramentas e equipamentos portáteis'), events: 'WMF Shanghai' },
+  { content: t('Suplemento de tableros de partículas', 'Particle board supplement', 'Suplemento de painéis de partículas'), events: t('Wood Week (Chile) · Exposicam (Pordenone)', 'Wood Week (Chile) · Exposicam (Pordenone)', 'Wood Week (Chile) · Exposicam (Pordenone)') },
+  { content: t('Suplemento de materiales e insumos', 'Materials and supplies supplement', 'Suplemento de materiais e insumos'), events: 'WMS Toronto' },
+  { content: t('Edición aniversario, con póster calendario 2028', 'Anniversary edition, includes 2028 calendar poster', 'Edição de aniversário, com pôster calendário 2028') },
+];
+
+const page = t('página', 'page', 'página');
+const printRates = [
+  [`1 ${page}`, '20 × 27,5 cm · 8″ × 11″', '18 × 25 cm · 7″ × 10″'],
+  [`1/2 ${page}`, '18 × 12,5 cm · 7″ × 4 7/8″', '8,5 × 27,5 cm · 3 3/8″ × 11″'],
+  [`1/4 ${page}`, '18 × 6 cm · 7″ × 2 3/8″', '8,5 × 12,5 cm · 3 3/8″ × 4 7/8″'],
+  [`1/8 ${page}`, '18 × 3 cm · 7″ × 1 1/8″', '8,5 × 6 cm · 3 3/8″ × 2 3/8″'],
+] as const;
+
+const specialRates = [
+  [t('Retiro de tapa (2.ª de tapa)', 'Back cover (2nd cover)', 'Segunda capa'), ask],
+  [t('Retiro de contratapa (3.ª de tapa) y página 3', 'Inside cover (3rd cover) and page 3', 'Terceira capa e página 3'), ask],
+  [t('Contratapa (4.ª de tapa)', 'Inside back cover (4th cover)', 'Quarta capa'), ask],
+];
+
+const webPage = t('Página Web Dinámica', 'Dynamic Web Page', 'Página Web Dinâmica');
+const rateLists = [
+  {
+    title: t('Digital (por mes)', 'Digital (monthly)', 'Digital (por mês)'),
+    rows: [
+      [`${webPage} + banner head 1200 × 200 px`, ask],
+      [`${webPage} + banner basic 348 × 200 px`, ask],
+    ],
+  },
+  {
+    title: t('Categorías de sponsor', 'Sponsorship categories', 'Categorias de patrocínio'),
+    rows: [
+      [t('Platinum: 12 páginas color + banner head', 'Platinum: 12 full color pages + big head banner', 'Platinum: 12 páginas coloridas + banner head'), ask],
+      [t('Gold: 6 páginas color + banner basic', 'Gold: 6 full color pages + basic banner', 'Gold: 6 páginas coloridas + banner basic'), ask],
+      [t('Silver: 6 medias páginas color + banner basic', 'Silver: 6 half pages color + basic banner', 'Silver: 6 meias páginas coloridas + banner basic'), ask],
+    ],
+  },
+  {
+    title: t('Exposiciones digitales', 'Digital exhibitions', 'Exposições digitais'),
+    rows: [
+      ['expoVETAS', ask],
+      ['Shopping expoVETAS', ask],
+    ],
+  },
+  {
+    title: t('Web y banner en la home', 'Website and home page banner', 'Site e banner na home'),
+    rows: [
+      [t('Sitio dedicado 12 meses, con programa de avisos', '12-month dedicated website with ad program', 'Site dedicado 12 meses, com programa de anúncios'), ask],
+      [t('Sitio dedicado 12 meses, sin avisos impresos', '12-month dedicated website, no print ads', 'Site dedicado 12 meses, sem anúncios impressos'), ask],
+      [t('Banner rotativo en la home, 12 meses', 'Rotating banner on the home page, 12 months', 'Banner rotativo na home, 12 meses'), ask],
+      [t('Banner rotativo en la home, 6 meses', 'Rotating banner on the home page, 6 months', 'Banner rotativo na home, 6 meses'), ask],
+    ],
+  },
+];
+
+const siteIncludes = [
+  t('Español, inglés y portugués', 'Spanish, English and Portuguese', 'Espanhol, inglês e português'),
+  t('Logo y descripción de tu empresa', 'Your company logo and description', 'Logo e descrição da sua empresa'),
+  t('Fotos de productos y videos', 'Product pictures and videos', 'Fotos de produtos e vídeos'),
+  t('Comunicados, artículos y noticias', 'Press releases, articles and news', 'Comunicados, artigos e notícias'),
+  t('Formulario de consultas, con registro de los contactos generados', 'Inquiry form, with a record of the leads generated', 'Formulário de consultas, com registro dos contatos gerados'),
+  t('Datos de contacto y enlace a tu sitio', 'Contact information and link to your website', 'Dados de contato e link para o seu site'),
+  t('Facebook, Twitter y canal de YouTube', 'Facebook, Twitter and YouTube channel', 'Facebook, Twitter e canal do YouTube'),
+  t('Ubicación y mapa', 'Location and map', 'Localização e mapa'),
+  t('Subdominio propio: tuempresa.vetas.com', 'Your own subdomain: yourcompany.vetas.com', 'Subdomínio próprio: suaempresa.vetas.com'),
+  t('Distinción de proveedor preferido', 'Preferred supplier status', 'Destaque de fornecedor preferencial'),
+  t('Traducciones, cargas y actualizaciones sin cargo extra', 'Translations, uploads and updates at no extra charge', 'Traduções, envios e atualizações sem custo extra'),
+];
+
+const contacts = [
+  { region: t('Europa, Asia y Latinoamérica', 'Europe, Asia & Latin America', 'Europa, Ásia e América Latina'), name: 'Martín Darío Sagranichne', email: 'martin@vetas.com', phone: '+54 9 11 3181 3225' },
+  { region: t('Norte y Centroamérica', 'North & Central America', 'América do Norte e Central'), name: 'Sebastian A. Sagranichne', email: 'sebastian@vetas.com', phone: '+1 305 968 3936' },
+  { region: t('Argentina y Sudamérica', 'Argentina & South America', 'Argentina e América do Sul'), name: 'Mónica Laura Rabinovich', email: 'monica@vetas.com', phone: '+54 9 11 4071 2397' },
+  { region: t('Brasil', 'Brazil', 'Brasil'), name: 'Alencar Verona', email: 'alencar@vetas.com', phone: '+55 54 999 733 842' },
+];
+
+const downloads = [
+  { href: esPdf, file: 'VETAS-MK2027-ES.pdf', name: 'Media Kit 2027 · Español' },
+  { href: enPdf, file: 'VETAS-MK2027-EN.pdf', name: 'Media Kit 2027 · English' },
+  { href: brPdf, file: 'VETAS-MK2027-PT.pdf', name: 'Media Kit 2027 · Português' },
+];
+---
+<Base lang={lang} title={title} description={lead} canonicalPath={MEDIAKIT_BASE[lang]} alternates={MEDIAKIT_BASE} section="none">
+  <article class="mk">
+    <header class="wrap mk-hero">
+      <img class="mk-print mk-logo" src="https://www.vetas.com/images/vetaslogo.png" alt="VETAS" width="200" height="61" />
+      <p class="mk-eyebrow">{t('Anunciantes', 'Advertisers', 'Anunciantes')}</p>
+      <h1>{title}</h1>
+      <p class="mk-lead">{lead}</p>
+      <p class="mk-actions">
+        <a class="btn" href="#contacto">{t('Hablar con un asesor', 'Talk to our team', 'Falar com um consultor')}</a>
+        <a class="mk-link" href="#descargas">{t('Descargar los PDF', 'Download the PDFs', 'Baixar os PDFs')}</a>
+      </p>
+    </header>
+
+    <nav class="mk-index" aria-label={title}>
+      <ul class="wrap">{index.map((s) => <li><a href={`#${s.id}`}>{s.label}</a></li>)}</ul>
+    </nav>
+
+    <div class="wrap">
+      <section class="mk-section mk-prose">
+        <p>{t(
+          'Latinoamérica volvió a ser una zona de oportunidades y un mercado en crecimiento: el consumo y el aumento de las exportaciones la convirtieron en una región atractiva para invertir.',
+          'Latin America has become an opportunity area and a growing market again: consumer spending and rising exports have made the region appealing for investment.',
+          'A América Latina voltou a ser uma área de oportunidades e um mercado em crescimento: o consumo e o aumento das exportações tornaram a região atraente para investir.',
+        )}</p>
+        <p>{t(
+          'VETAS llega con su revista impresa y digital, vetas.com, sus redes sociales, expoVETAS y una página web propia para cada anunciante.',
+          'VETAS reaches the market through its print and digital magazine, vetas.com, its social networks, expoVETAS and a dedicated website for each advertiser.',
+          'A VETAS chega ao mercado com sua revista impressa e digital, vetas.com, suas redes sociais, expoVETAS e um site próprio para cada anunciante.',
+        )}</p>
+      </section>
+
+      <p class="mk-print mk-signature">
+        <strong>Sebastian Sagranichne</strong><br />
+        Associate Publisher · VETAS International Corp<br />
+        sebastian@vetas.com · +1 305 968 3936 · www.vetas.com
+      </p>
+
+      <section class="mk-section" id="audiencia">
+        <h2>{t('Audiencia', 'Audience', 'Audiência')}</h2>
+        <ul class="mk-stats">
+          {stats.map((s) => <li><strong>{s.value}</strong><span>{s.label}</span></li>)}
+        </ul>
+        <div class="mk-grid">
+          {charts.map((c) => (
+            <div>
+              <h3>{c.title}</h3>
+              <ul class="mk-bars">
+                {c.rows.map(([label, pct]) => (
+                  <li><span>{label}</span><b>{pct}%</b><i style={`width:${pct}%`}></i></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p class="mk-note">{t(
+          'Circulación además en Costa Rica, Cuba, República Dominicana, El Salvador, Guatemala, Haití, Honduras, Nicaragua, Panamá, Puerto Rico, España y Portugal.',
+          'Also distributed in Costa Rica, Cuba, Dominican Republic, El Salvador, Guatemala, Haiti, Honduras, Nicaragua, Panama, Puerto Rico, Spain and Portugal.',
+          'Circulação também na Costa Rica, Cuba, República Dominicana, El Salvador, Guatemala, Haiti, Honduras, Nicarágua, Panamá, Porto Rico, Espanha e Portugal.',
+        )}</p>
+      </section>
+
+      <section class="mk-section" id="red">
+        <h2>{t('La red VETAS', 'The VETAS network', 'A rede VETAS')}</h2>
+        <div class="mk-grid">
+          {network.map((n) => (
+            <div class="mk-card">
+              <h3>{n.href ? <a href={n.href} target="_blank" rel="noopener">{n.name}</a> : n.name}</h3>
+              <p>{n.text}</p>
+            </div>
+          ))}
+        </div>
+        <ul class="mk-list">{features.map((f) => <li>{f}</li>)}</ul>
+      </section>
+
+      <section class="mk-section" id="calendario">
+        <h2>{t('Calendario editorial 2027', '2027 editorial calendar', 'Calendário editorial 2027')}</h2>
+        <ol class="mk-grid mk-calendar">
+          {issues.map((e, i) => (
+            <li class="mk-card">
+              <p class="mk-issue">N.º {534 + i}</p>
+              <h3>{month(i)}</h3>
+              <p>{e.content}</p>
+              {e.events && <p class="mk-events">{e.events}</p>}
+              <p class="mk-closing">{t('Cierre', 'Closing date', 'Fechamento')}: <time>{closing(i)}</time></p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="mk-section" id="tarifas">
+        <h2>{t('Formatos y tarifas', 'Formats and rates', 'Formatos e preços')}</h2>
+        <h3>{t('Revista (por mes)', 'Magazine (monthly)', 'Revista (por mês)')}</h3>
+        <div class="mk-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t('Formato', 'Format', 'Formato')}</th>
+                <th scope="col">Bleed</th>
+                <th scope="col">Trim</th>
+                <th scope="col">{t('Tarifa', 'Rate', 'Preço')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {printRates.map(([format, bleed, trim]) => (
+                <tr><th scope="row">{format}</th><td>{bleed}</td><td>{trim}</td><td>{ask}</td></tr>
+              ))}
+              {specialRates.map(([format, rate]) => (
+                <tr><th scope="row" colspan="3">{format}</th><td>{rate}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="mk-grid">
+          {rateLists.map((list) => (
+            <div>
+              <h3>{list.title}</h3>
+              <table>
+                <tbody>
+                  {list.rows.map(([name, rate]) => <tr><th scope="row">{name}</th><td>{rate}</td></tr>)}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+        <p class="mk-note">{t(
+          'Consultanos por descuentos por volumen y planes publicitarios.',
+          'Contact us for volume discounts or advertising plans.',
+          'Consulte-nos sobre descontos por volume e planos publicitários.',
+        )}</p>
+      </section>
+
+      <section class="mk-section" id="web">
+        <h2>{t('Tu propia página web en vetas.com', 'Your own website at vetas.com', 'Seu próprio site em vetas.com')}</h2>
+        <p class="mk-prose">{t(
+          'Una Página Web Dinámica que reúne los contactos que llegan desde Google, otros buscadores y redes sociales, enlazada a tu sitio y actualizable en cualquier momento.',
+          'A Dynamic Web Page that collects the leads coming from Google, other search engines and social networks, linked to your website and updatable at any time.',
+          'Uma Página Web Dinâmica que reúne os contatos vindos do Google, de outros buscadores e das redes sociais, ligada ao seu site e atualizável a qualquer momento.',
+        )}</p>
+        <ul class="mk-list">{siteIncludes.map((f) => <li>{f}</li>)}</ul>
+      </section>
+
+      <section class="mk-section" id="contacto">
+        <h2>{t('Contacto', 'Contact', 'Contato')}</h2>
+        <div class="mk-grid">
+          {contacts.map((c) => (
+            <div class="mk-card">
+              <p class="mk-issue">{c.region}</p>
+              <h3>{c.name}</h3>
+              <p><a href={`mailto:${c.email}`}>{c.email}</a></p>
+              <p><a href={`https://wa.me/${c.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener">WhatsApp {c.phone}</a></p>
+            </div>
+          ))}
+        </div>
+        <p class="mk-note">{t('Sede central', 'Headquarters', 'Sede')}: 1835 NE Miami Gardens Dr. #121, Miami, FL 33179, USA.</p>
+        <p><a class="btn" href={CONTACT_BASE[lang]}>{t('Enviar una consulta', 'Send an inquiry', 'Enviar uma consulta')}</a></p>
+      </section>
+
+      <section class="mk-section" id="descargas">
+        <h2>{t('Descargas', 'Downloads', 'Downloads')}</h2>
+        <ul class="mk-grid">
+          {downloads.map((d) => (
+            <li class="mk-card"><a href={d.href} download={d.file}>{d.name} ↓</a></li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .mk h1, .mk h2, .mk h3 { font-family: var(--serif); color: var(--ink); line-height: 1.2; }
+  .mk h1 { font-size: clamp(2.4rem, 5.5vw, 3.6rem); font-weight: 500; margin: 0 0 16px; }
+  .mk h2 { font-size: 1.65rem; margin: 0 0 24px; padding-top: 18px; border-top: 2px solid var(--ink); }
+  .mk h3 { font-size: 1.15rem; margin: 0 0 10px; }
+  .mk ul, .mk ol { list-style: none; margin-block: 0; }
+  .mk ul:not(.wrap), .mk ol { margin-inline: 0; padding: 0; }
+  .mk a { color: var(--deep); }
+  .mk a.btn { color: #fff; }
+
+  .mk-hero { padding-top: 48px; padding-bottom: 32px; }
+  .mk-eyebrow, .mk-issue {
+    margin: 0 0 8px; color: var(--deep); font-weight: 700; font-size: 0.8rem;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .mk-lead { font-size: 1.25rem; line-height: 1.5; color: var(--ink-soft); max-width: 52ch; margin: 0 0 24px; }
+  .mk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0; }
+
+  .mk-index { background: var(--surface); border-block: 1px solid var(--line); margin-bottom: 40px; }
+  .mk-index ul { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-block: 12px; }
+  .mk-index a { text-decoration: none; font-weight: 600; font-size: 0.92rem; }
+
+  .mk-section { margin-bottom: 56px; scroll-margin-top: 96px; }
+  .mk-prose { max-width: 44rem; font-size: 1.1rem; line-height: 1.65; color: var(--ink-soft); }
+
+  .mk-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); align-items: start; }
+  .mk-card { align-self: stretch; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .mk-card p { margin: 0 0 8px; line-height: 1.5; color: var(--ink-soft); }
+  .mk-card p:last-child { margin-bottom: 0; }
+
+  .mk ul.mk-stats { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); margin-bottom: 40px; }
+  .mk-stats strong { display: block; font-family: var(--serif); font-size: 2.3rem; line-height: 1.1; color: var(--deep); }
+  .mk-stats span { display: block; font-size: 0.92rem; color: var(--ink-soft); }
+
+  .mk-bars li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-bottom: 10px; font-size: 0.95rem; }
+  .mk-bars i { grid-column: 1 / -1; height: 6px; background: var(--brand); border-radius: 3px; }
+
+  .mk ul.mk-list { columns: 18rem; column-gap: 32px; margin-top: 28px; }
+  .mk-list li { break-inside: avoid; padding: 8px 0 8px 18px; position: relative; border-bottom: 1px solid var(--line); }
+  .mk-list li::before { content: ''; position: absolute; left: 0; top: 16px; width: 7px; height: 7px; background: var(--brand); }
+
+  .mk .mk-calendar .mk-card { display: flex; flex-direction: column; }
+  .mk-events { font-weight: 700; font-size: 0.92rem; }
+  .mk-card p.mk-closing { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.88rem; }
+
+  .mk-scroll { overflow-x: auto; margin-bottom: 32px; }
+  .mk table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 0.95rem; }
+  .mk th, .mk td { padding: 10px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .mk thead th { background: var(--forest); color: #fff; }
+  .mk tbody th { font-weight: 600; }
+  .mk td:last-child { text-align: right; white-space: nowrap; font-weight: 700; }
+
+  .mk-note { margin: 20px 0; color: var(--ink-soft); font-size: 0.95rem; }
+
+  .mk .mk-print { display: none; }
+
+  /* Los PDF descargables se generan imprimiendo esta página: scripts/media-kit-pdf.sh */
+  @page { size: A4; margin: 12mm; }
+  @media print {
+    :global(html) { font-size: 11.5px; }
+    :global(body) { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    :global(.topbar), :global(.vetas-footer), :global(.reg-popup), :global(.skip), :global(astro-dev-toolbar) { display: none !important; }
+    :global(main) { padding: 0 !important; }
+    .mk .mk-print { display: block; }
+    .mk :global(.wrap), .mk .wrap { max-width: none; padding-inline: 0; }
+    .mk-logo { width: 180px; height: auto; margin-bottom: 20px; }
+    .mk-hero { padding-top: 0; }
+    .mk-actions, .mk .mk-index, .mk #descargas, .mk a.btn { display: none; }
+    .mk-section { margin-bottom: 28px; }
+    .mk #audiencia, .mk #calendario, .mk #tarifas { break-before: page; }
+    .mk h2, .mk h3 { break-after: avoid; }
+    .mk-card, .mk-stats li, .mk-list li, .mk-bars li, .mk tr { break-inside: avoid; }
+    .mk-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .mk ul.mk-stats { grid-template-columns: repeat(4, 1fr); }
+    .mk ul.mk-list { columns: 2; }
+    .mk-card { padding: 12px 14px; }
+    .mk a { text-decoration: none; }
+  }
+</style>

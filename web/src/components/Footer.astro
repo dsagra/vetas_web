@@ -1,5 +1,5 @@
 ---
-import { STRINGS, ABOUT_BASE, CONTACT_BASE, type Lang } from '../lib/i18n';
+import { STRINGS, ABOUT_BASE, CONTACT_BASE, MEDIAKIT_BASE, type Lang } from '../lib/i18n';
 import facebook from '../assets/icons/facebook-f.svg?raw';
 import twitter from '../assets/icons/twitter.svg?raw';
 import instagram from '../assets/icons/instagram.svg?raw';
@@ -80,6 +80,8 @@ const offices = [
       <p class="vf-tech"><Fragment set:html={code} /> {t.footerDesign}: <strong>Damian G. Sagranichne</strong></p>
       <p class="vf-links">
         <a href={ABOUT_BASE[lang]}>{t.footerAbout}</a>
+        <span class="vf-sep">|</span>
+        <a href={MEDIAKIT_BASE[lang]}>Media Kit</a>
         <span class="vf-sep">|</span>
         <a href="#">{t.footerPrivacy}</a>
         <span class="vf-sep">|</span>

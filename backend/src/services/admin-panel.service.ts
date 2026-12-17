@@ -9,8 +9,9 @@ import sequelize from '../config/database';
 import config from '../config/config';
 import { clearCache } from '../utils/cache';
 import { guardarFotoNoticia, borrarFotoNoticia, pareceImagen } from '../utils/mediaFs';
-import { aHtmlSeguro, htmlAPlano } from './anunciante-noticias.service';
+import { sanearHtmlNoticia, htmlVacio } from '../utils/htmlNoticia';
 import { invalidarPerfilCache } from './empresas.service';
+import { obtenerConfig } from './config.service';
 
 const limpio = (v: unknown): string => String(v ?? '').trim();
 
@@ -49,6 +50,14 @@ export interface EstadisticasGenerales {
   topNoticias: { id: number; titulo: string; vistas: number }[];
 }
 
+/** Mismo criterio de "anunciante activo" que el sitio público (ver activoEnUltimaEdicion en
+ *  empresas.service.ts): flag ACTIVO, o en la revista o la guía vigentes. COALESCE: nunca da NULL, así
+ *  se puede negar y seleccionar como columna. */
+const anuncianteActivoSql = async (): Promise<string> => {
+  const { revista, guia } = await obtenerConfig();
+  return `COALESCE(ACTIVO = 1 OR ACTIVO_REVISTA = ${Number(revista ?? -1)} OR ACTIVO_GUIA = ${Number(guia ?? -1)}, 0)`;
+};
+
 export const estadisticasGenerales = async (dias: number): Promise<EstadisticasGenerales> => {
   const desde = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 19).replace('T', ' ');
   const p = { desde };
@@ -56,7 +65,7 @@ export const estadisticasGenerales = async (dias: number): Promise<EstadisticasG
   const [anunciantes, periodo, suscriptores, noticias, serie, topAnunciantes, topNoticias] = await Promise.all([
     seguro('anunciantes', { total: 0, activos: 0, conPanel: 0 }, async () => ({
       total: await uno('SELECT COUNT(*) AS n FROM USUARIOS'),
-      activos: await uno('SELECT COUNT(*) AS n FROM USUARIOS WHERE ACTIVO = 1 OR ACTIVO_REVISTA <> 0 OR ACTIVO_GUIA <> 0'),
+      activos: await uno(`SELECT COUNT(*) AS n FROM USUARIOS WHERE ${await anuncianteActivoSql()}`),
       conPanel: await uno('SELECT COUNT(*) AS n FROM USUARIOS WHERE PASSWORD_HASH IS NOT NULL'),
     })),
     seguro('periodo', null, async () => {
@@ -104,10 +113,21 @@ export const estadisticasGenerales = async (dias: number): Promise<EstadisticasG
     }),
     seguro('top anunciantes', [], async () => {
       const filas = await sequelize.query<{ id: number; empresa: string | null; visitas: number; clics: number }>(
+        // Visitas = sistema nuevo + histórico viejo (CONTA_CLIENTES) de los días anteriores a que el sistema
+        // nuevo registrara a esa empresa. Es el mismo criterio que usa el panel del propio anunciante
+        // (/api/anunciantes/resumen), para que las dos pantallas muestren el mismo número.
         `SELECT v.client_id AS id, U.EMPRESA AS empresa, v.visitas,
                 (SELECT COUNT(*) FROM ANALYTICS_CLIENT_ACTIONS a WHERE a.client_id = v.client_id AND a.timestamp >= :desde) AS clics
-         FROM (SELECT client_id, COUNT(*) AS visitas FROM ANALYTICS_COMPANY_VIEWS WHERE timestamp >= :desde
-               GROUP BY client_id ORDER BY visitas DESC LIMIT 10) v
+         FROM (SELECT client_id, SUM(n) AS visitas FROM (
+                 SELECT client_id, COUNT(*) AS n FROM ANALYTICS_COMPANY_VIEWS WHERE timestamp >= :desde GROUP BY client_id
+                 UNION ALL
+                 SELECT cc.ID_CLIENTE AS client_id, COALESCE(SUM(cc.VISITAS), 0) AS n
+                 FROM CONTA_CLIENTES cc
+                 LEFT JOIN (SELECT client_id, MIN(DATE(timestamp)) AS primero FROM ANALYTICS_COMPANY_VIEWS GROUP BY client_id) f
+                        ON f.client_id = cc.ID_CLIENTE
+                 WHERE cc.FECHA >= DATE(:desde) AND cc.FECHA < COALESCE(f.primero, '9999-12-31')
+                 GROUP BY cc.ID_CLIENTE
+               ) t GROUP BY client_id ORDER BY visitas DESC LIMIT 10) v
          LEFT JOIN USUARIOS U ON U.ID = v.client_id
          ORDER BY v.visitas DESC`,
         { replacements: p, type: QueryTypes.SELECT }
@@ -152,13 +172,22 @@ export interface AnuncianteResumen {
   tienePanel: boolean;
 }
 
-export const listarAnunciantes = async (q: string, limit: number, offset: number): Promise<{ items: AnuncianteResumen[]; total: number }> => {
+export const listarAnunciantes = async (
+  q: string,
+  soloActivos: boolean,
+  limit: number,
+  offset: number
+): Promise<{ items: AnuncianteResumen[]; total: number }> => {
   const termino = limpio(q).slice(0, 80);
-  const where = termino ? 'WHERE EMPRESA LIKE :q OR EMAIL LIKE :q OR ID = :id' : '';
+  const activo = await anuncianteActivoSql();
+  const condiciones: string[] = [];
+  if (termino) condiciones.push('(EMPRESA LIKE :q OR EMAIL LIKE :q OR ID = :id)');
+  if (soloActivos) condiciones.push(activo);
+  const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
   const replacements = { q: `%${termino}%`, id: parseInt(termino, 10) || -1, limit, offset };
   const [filas, total] = await Promise.all([
-    sequelize.query<{ ID: number; EMPRESA: string | null; EMAIL: string | null; PAIS: string | null; ACTIVO: number; ACTIVO_REVISTA: number; ACTIVO_GUIA: number; TIENE_PANEL: number }>(
-      `SELECT ID, EMPRESA, EMAIL, PAIS, ACTIVO, ACTIVO_REVISTA, ACTIVO_GUIA, (PASSWORD_HASH IS NOT NULL) AS TIENE_PANEL
+    sequelize.query<{ ID: number; EMPRESA: string | null; EMAIL: string | null; PAIS: string | null; ES_ACTIVO: number; TIENE_PANEL: number }>(
+      `SELECT ID, EMPRESA, EMAIL, PAIS, ${activo} AS ES_ACTIVO, (PASSWORD_HASH IS NOT NULL) AS TIENE_PANEL
        FROM USUARIOS ${where} ORDER BY EMPRESA ASC LIMIT :limit OFFSET :offset`,
       { replacements, type: QueryTypes.SELECT }
     ),
@@ -171,7 +200,7 @@ export const listarAnunciantes = async (q: string, limit: number, offset: number
       empresa: limpio(f.EMPRESA) || `#${f.ID}`,
       email: limpio(f.EMAIL),
       pais: limpio(f.PAIS),
-      activo: f.ACTIVO === 1 || f.ACTIVO_REVISTA !== 0 || f.ACTIVO_GUIA !== 0,
+      activo: Number(f.ES_ACTIVO) === 1,
       tienePanel: !!f.TIENE_PANEL,
     })),
   };
@@ -209,8 +238,6 @@ export interface NoticiaAdmin {
   empresa: string;
   enHome: boolean;
   imagen: string;
-  /** El texto tiene HTML más allá de <p>/<br> (cargado con el editor viejo): al editarlo acá se aplana. */
-  formatoRico: boolean;
 }
 
 interface FilaNotaAdmin {
@@ -233,26 +260,34 @@ interface FilaNotaAdmin {
 const COLS_NOTA = `N.ID, N.TITULO, N.COPETE, N.NOTA, N.TITULO_EN, N.COPETE_EN, N.NOTA_EN, N.TITULO_BR, N.COPETE_BR, N.NOTA_BR,
   DATE_FORMAT(N.FECHANOT, '%Y-%m-%d') AS FECHA_NOTA, N.ID_CLIENTE, N.HOMEPAGE, U.EMPRESA`;
 
-const tieneFormatoRico = (html: string | null): boolean => /<(?!\/?(p|br)\b)[a-z]/i.test(html ?? '');
+/** Tope por cuerpo (HTML incluido): entra en una columna TEXT de MySQL (65.535 bytes). */
+const MAX_CUERPO = 60_000;
 
-const aNoticiaAdmin = (f: FilaNotaAdmin): NoticiaAdmin => ({
+/** Sanea el HTML que llega del editor. No se trunca (cortaría etiquetas por la mitad): si se pasa, se rechaza. */
+const cuerpoSaneado = async (valor: string | undefined): Promise<string> => {
+  const v = await sanearHtmlNoticia(limpio(valor));
+  if (htmlVacio(v)) return '';
+  if (Buffer.byteLength(v) > MAX_CUERPO) throw new ValidacionAdmin('El texto de la noticia es demasiado largo');
+  return v;
+};
+
+const aNoticiaAdmin = async (f: FilaNotaAdmin): Promise<NoticiaAdmin> => ({
   id: f.ID,
   titulo: limpio(f.TITULO),
   copete: limpio(f.COPETE),
-  cuerpo: htmlAPlano(f.NOTA),
+  cuerpo: await sanearHtmlNoticia(limpio(f.NOTA)),
   tituloEn: limpio(f.TITULO_EN),
   copeteEn: limpio(f.COPETE_EN),
-  cuerpoEn: htmlAPlano(f.NOTA_EN),
+  cuerpoEn: await sanearHtmlNoticia(limpio(f.NOTA_EN)),
   tituloBr: limpio(f.TITULO_BR),
   copeteBr: limpio(f.COPETE_BR),
-  cuerpoBr: htmlAPlano(f.NOTA_BR),
+  cuerpoBr: await sanearHtmlNoticia(limpio(f.NOTA_BR)),
   fecha: f.FECHA_NOTA && f.FECHA_NOTA !== '0000-00-00' ? f.FECHA_NOTA : null,
   clienteId: f.ID_CLIENTE ?? 0,
   empresa: limpio(f.EMPRESA),
   // HOMEPAGE sigue la convención invertida del sitio: 0 = se muestra en la home.
   enHome: !f.HOMEPAGE,
   imagen: `${config.media.baseUrl}/notas/fotos/${f.ID}_1.jpg`,
-  formatoRico: tieneFormatoRico(f.NOTA) || tieneFormatoRico(f.NOTA_EN) || tieneFormatoRico(f.NOTA_BR),
 });
 
 export const listarNoticiasAdmin = async (
@@ -275,7 +310,7 @@ export const listarNoticiasAdmin = async (
     ),
     uno(`SELECT COUNT(*) AS n FROM NOTAS N LEFT JOIN USUARIOS U ON U.ID = N.ID_CLIENTE ${where}`, replacements),
   ]);
-  return { items: filas.map(aNoticiaAdmin), total };
+  return { items: await Promise.all(filas.map(aNoticiaAdmin)), total };
 };
 
 export interface DatosNoticiaAdmin {
@@ -300,19 +335,19 @@ export const crearNoticiaAdmin = async (datos: DatosNoticiaAdmin, imagenBuf: Buf
   if (!pareceImagen(imagenBuf)) throw new ValidacionAdmin('El archivo de la foto no parece una imagen válida (JPG, PNG o WEBP)');
   const titulo = limpio(datos.titulo).slice(0, 200);
   if (!titulo) throw new ValidacionAdmin('El título es obligatorio');
-  const cuerpo = limpio(datos.cuerpo);
+  const cuerpo = await cuerpoSaneado(datos.cuerpo);
   if (!cuerpo) throw new ValidacionAdmin('El texto de la noticia es obligatorio');
 
   const replacements = {
     titulo,
     copete: limpio(datos.copete).slice(0, 500),
-    nota: aHtmlSeguro(cuerpo.slice(0, 20_000)),
+    nota: cuerpo,
     tituloEn: limpio(datos.tituloEn).slice(0, 200),
     copeteEn: limpio(datos.copeteEn).slice(0, 500),
-    notaEn: aHtmlSeguro(limpio(datos.cuerpoEn).slice(0, 20_000)),
+    notaEn: await cuerpoSaneado(datos.cuerpoEn),
     tituloBr: limpio(datos.tituloBr).slice(0, 200),
     copeteBr: limpio(datos.copeteBr).slice(0, 500),
-    notaBr: aHtmlSeguro(limpio(datos.cuerpoBr).slice(0, 20_000)),
+    notaBr: await cuerpoSaneado(datos.cuerpoBr),
     homepage: datos.enHome === false ? 1 : 0,
   };
 
@@ -359,23 +394,23 @@ export const actualizarNoticiaAdmin = async (id: number, datos: DatosNoticiaAdmi
     set.push(`${col} = :${key}`);
     campos[key] = v;
   };
-  const html = (col: string, key: string, valor: string | undefined, obligatorio = false) => {
+  const html = async (col: string, key: string, valor: string | undefined, obligatorio = false) => {
     if (valor === undefined) return;
-    const v = limpio(valor);
+    const v = await cuerpoSaneado(valor);
     if (obligatorio && !v) throw new ValidacionAdmin('El texto de la noticia es obligatorio');
     set.push(`${col} = :${key}`);
-    campos[key] = aHtmlSeguro(v.slice(0, 20_000));
+    campos[key] = v;
   };
 
   texto('TITULO', 'titulo', datos.titulo, 200, true);
   texto('COPETE', 'copete', datos.copete, 500);
-  html('NOTA', 'nota', datos.cuerpo, true);
+  await html('NOTA', 'nota', datos.cuerpo, true);
   texto('TITULO_EN', 'tituloEn', datos.tituloEn, 200);
   texto('COPETE_EN', 'copeteEn', datos.copeteEn, 500);
-  html('NOTA_EN', 'notaEn', datos.cuerpoEn);
+  await html('NOTA_EN', 'notaEn', datos.cuerpoEn);
   texto('TITULO_BR', 'tituloBr', datos.tituloBr, 200);
   texto('COPETE_BR', 'copeteBr', datos.copeteBr, 500);
-  html('NOTA_BR', 'notaBr', datos.cuerpoBr);
+  await html('NOTA_BR', 'notaBr', datos.cuerpoBr);
   if (datos.enHome !== undefined) {
     set.push('HOMEPAGE = :homepage');
     campos.homepage = datos.enHome ? 0 : 1;

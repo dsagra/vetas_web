@@ -14,7 +14,7 @@ const { activo } = Astro.props;
   <span class="anun-topbar-label">Panel de anunciantes</span>
   {activo && (
     <nav class="anun-topbar-nav" aria-label="Panel de anunciantes">
-      <a href="/anunciantes/panel" aria-current={activo === 'panel' ? 'page' : undefined}>Estadísticas</a>
+      <a href="/anunciantes/panel" id="anun-link-estadisticas" hidden aria-current={activo === 'panel' ? 'page' : undefined}>Estadísticas</a>
       <a href="/anunciantes/perfil" aria-current={activo === 'perfil' ? 'page' : undefined}>Mis datos</a>
       <a href="/anunciantes/productos" aria-current={activo === 'productos' ? 'page' : undefined}>Mis productos</a>
       <a href="/anunciantes/noticias" aria-current={activo === 'noticias' ? 'page' : undefined}>Mis noticias</a>
@@ -48,6 +48,10 @@ const { activo } = Astro.props;
         if (json?.data?.impersonando) {
           const aviso = document.getElementById('anun-admin-banner');
           if (aviso) aviso.hidden = false;
+          // Estadísticas: solo para el administrador (el cliente no las ve).
+          const link = document.getElementById('anun-link-estadisticas');
+          if (link) link.hidden = false;
+          document.querySelectorAll<HTMLElement>('[data-solo-admin]').forEach((el) => { el.hidden = false; });
         }
         if (json?.data?.activo === false) {
           const banner = document.getElementById('anun-inactivo-banner');

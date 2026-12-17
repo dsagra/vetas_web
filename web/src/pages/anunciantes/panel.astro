@@ -42,7 +42,7 @@ import '../../styles/anunciantes.css';
           <svg id="grafico" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Vistas y clics acumulados en el período"></svg>
           <div class="anun-grafico-leyenda">
             <span><i style="background: var(--brand);"></i> Vistas de tu Página Web Dinámica (acumuladas)</span>
-            <span><i style="background: var(--forest);"></i> Clics acumulados (web, WhatsApp, redes)</span>
+            <span><i style="background: var(--forest);"></i> Clics acumulados (web, WhatsApp, redes, email y teléfono)</span>
           </div>
         </div>
       </section>
@@ -72,6 +72,7 @@ import '../../styles/anunciantes.css';
       total_website_clicks: number;
       total_whatsapp_clicks: number;
       total_social_clicks: number;
+      total_contact_clicks: number;
     }
     interface BannerStat {
       banner_id: number;
@@ -234,7 +235,7 @@ import '../../styles/anunciantes.css';
         return;
       }
 
-      const totalClics = resumen.total_website_clicks + resumen.total_whatsapp_clicks + resumen.total_social_clicks;
+      const totalClics = resumen.total_website_clicks + resumen.total_whatsapp_clicks + resumen.total_social_clicks + (resumen.total_contact_clicks ?? 0);
       const conversion = resumen.total_ficha_views > 0 ? Math.round((totalClics / resumen.total_ficha_views) * 100) : 0;
 
       $('subtitulo').textContent = `Así te fue en VETAS en los últimos ${diasActual} días.`;
@@ -247,6 +248,7 @@ import '../../styles/anunciantes.css';
         metrica('Clics a tu sitio', numero(resumen.total_website_clicks)),
         metrica('Clics a WhatsApp', numero(resumen.total_whatsapp_clicks)),
         metrica('Clics a redes sociales', numero(resumen.total_social_clicks)),
+        metrica('Clics a email y teléfono', numero(resumen.total_contact_clicks ?? 0)),
       ].join('');
 
       if (serie) dibujarGrafico(serie);
@@ -258,9 +260,14 @@ import '../../styles/anunciantes.css';
     }
 
     (async () => {
-      const me = await pedir<{ id: number; empresa: string }>('/api/anunciantes/me');
+      const me = await pedir<{ id: number; empresa: string; impersonando?: boolean }>('/api/anunciantes/me');
       if (!me) {
         window.location.href = '/anunciantes/ingresar';
+        return;
+      }
+      // Las estadísticas las ve solo el administrador; el cliente va a sus datos.
+      if (!me.impersonando) {
+        window.location.href = '/anunciantes/perfil';
         return;
       }
       clienteId = me.id;

@@ -20,6 +20,16 @@ Redirect /wr http://209.15.2.13/~wr/vetas.com
 
 Options +FollowSymlinks
 
+# Facturas de clientes (/clientes/facturas/*.pdf): que ningún buscador las indexe ni las guarde en caché.
+# Va por encabezado y no por robots.txt: con "Disallow" Google no llegaría a leer el "noindex" y los PDF que
+# ya conoce seguirían apareciendo. No usar Disallow para esta carpeta.
+<IfModule mod_setenvif.c>
+SetEnvIf Request_URI "^/clientes/" NOINDEX_CLIENTES
+</IfModule>
+<IfModule mod_headers.c>
+Header set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet" env=NOINDEX_CLIENTES
+</IfModule>
+
 RewriteEngine On
 
 RewriteBase /
@@ -107,6 +117,9 @@ RewriteRule ^(revistas-anteriores|en/previous-issues|br/edicoes-anteriores)(/.*)
 
 # Quiénes somos (es / en / br)
 RewriteRule ^(quienes-somos|en/about-us|br/quem-somos)(/.*)?$ /web/$1$2 [L]
+
+# Media Kit para anunciantes (es / en / br)
+RewriteRule ^(media-kit|en/media-kit|br/media-kit)(/.*)?$ /web/$1$2 [L]
 
 # VETAS IA, asistente de proyectos (es / en / br)
 RewriteRule ^(vetas-ia|en/vetas-ai|br/vetas-ia)(/.*)?$ /web/$1$2 [L]

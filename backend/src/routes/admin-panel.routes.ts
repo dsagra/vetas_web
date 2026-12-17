@@ -12,6 +12,7 @@ import {
   estadisticas,
   anunciantes,
   entrarComoAnunciante,
+  generarClaveAnunciante,
   noticias,
   crearNoticia,
   actualizarNoticia,
@@ -39,6 +40,7 @@ router.post('/accesos', darAcceso);
 router.post('/accesos/:id', cambiarAccesoUsuario);
 router.get('/anunciantes', anunciantes);
 router.post('/anunciantes/:id/entrar', entrarComoAnunciante);
+router.post('/anunciantes/:id/password', generarClaveAnunciante);
 router.get('/noticias', noticias);
 router.post('/noticias', conSubidaNoticia, crearNoticia);
 router.post('/noticias/:id', conSubidaNoticia, actualizarNoticia);

@@ -37,25 +37,24 @@ import '../../styles/admin.css';
               <label class="anun-checkbox-linea"><input type="checkbox" id="enHome" checked /> Mostrar en "últimas noticias" de la portada</label>
             </div>
           </div>
-          <p id="aviso-rico" class="anun-nota" hidden>Esta noticia tiene formato avanzado (negritas, links, imágenes). Si guardás el texto desde acá, se convierte a texto plano con párrafos.</p>
 
           <h3>Español</h3>
           <div class="anun-perfil-campos">
             <div class="anun-perfil-campo full"><label for="titulo">Título *</label><input type="text" id="titulo" maxlength="200" required /></div>
             <div class="anun-perfil-campo full"><label for="copete">Copete (opcional)</label><input type="text" id="copete" maxlength="500" /></div>
-            <div class="anun-perfil-campo full"><label for="cuerpo">Texto *</label><textarea id="cuerpo" maxlength="20000" rows="10" required></textarea></div>
+            <div class="anun-perfil-campo full"><label id="cuerpo-etiqueta" data-editor="cuerpo">Texto *</label><div id="cuerpo" data-editor-html data-etiqueta="cuerpo-etiqueta"></div></div>
           </div>
           <h3>Inglés (opcional)</h3>
           <div class="anun-perfil-campos">
             <div class="anun-perfil-campo full"><label for="tituloEn">Título</label><input type="text" id="tituloEn" maxlength="200" /></div>
             <div class="anun-perfil-campo full"><label for="copeteEn">Copete</label><input type="text" id="copeteEn" maxlength="500" /></div>
-            <div class="anun-perfil-campo full"><label for="cuerpoEn">Texto</label><textarea id="cuerpoEn" maxlength="20000" rows="8"></textarea></div>
+            <div class="anun-perfil-campo full"><label id="cuerpoEn-etiqueta" data-editor="cuerpoEn">Texto</label><div id="cuerpoEn" data-editor-html data-etiqueta="cuerpoEn-etiqueta"></div></div>
           </div>
           <h3>Portugués (opcional)</h3>
           <div class="anun-perfil-campos">
             <div class="anun-perfil-campo full"><label for="tituloBr">Título</label><input type="text" id="tituloBr" maxlength="200" /></div>
             <div class="anun-perfil-campo full"><label for="copeteBr">Copete</label><input type="text" id="copeteBr" maxlength="500" /></div>
-            <div class="anun-perfil-campo full"><label for="cuerpoBr">Texto</label><textarea id="cuerpoBr" maxlength="20000" rows="8"></textarea></div>
+            <div class="anun-perfil-campo full"><label id="cuerpoBr-etiqueta" data-editor="cuerpoBr">Texto</label><div id="cuerpoBr" data-editor-html data-etiqueta="cuerpoBr-etiqueta"></div></div>
           </div>
 
           <div class="anun-perfil-acciones">
@@ -86,18 +85,27 @@ import '../../styles/admin.css';
 
   <script>
     import { abrirRecorte } from '../../lib/cropper-client';
+    import { crearEditorHtml, type EditorHtml } from '../../lib/editor-html';
 
     interface Noticia {
       id: number; titulo: string; copete: string; cuerpo: string;
       tituloEn: string; copeteEn: string; cuerpoEn: string;
       tituloBr: string; copeteBr: string; cuerpoBr: string;
-      fecha: string | null; clienteId: number; empresa: string; enHome: boolean; formatoRico: boolean;
+      fecha: string | null; clienteId: number; empresa: string; enHome: boolean;
     }
     interface Lista { items: Noticia[]; total: number; page: number; limit: number }
 
-    const CAMPOS = ['titulo', 'copete', 'cuerpo', 'tituloEn', 'copeteEn', 'cuerpoEn', 'tituloBr', 'copeteBr', 'cuerpoBr'] as const;
+    const CAMPOS = ['titulo', 'copete', 'tituloEn', 'copeteEn', 'tituloBr', 'copeteBr'] as const;
+    const CUERPOS = ['cuerpo', 'cuerpoEn', 'cuerpoBr'] as const;
     const $ = (id: string) => document.getElementById(id)!;
     const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    const editores = {} as Record<(typeof CUERPOS)[number], EditorHtml>;
+    for (const c of CUERPOS) {
+      editores[c] = crearEditorHtml($(c));
+      // Un contenteditable no es un control de formulario: el clic en la etiqueta se resuelve a mano.
+      $(`${c}-etiqueta`).addEventListener('click', () => editores[c].enfocar());
+    }
 
     let items: Noticia[] = [];
     let pagina = 1;
@@ -170,9 +178,9 @@ import '../../styles/admin.css';
       $('imagen-obligatoria').hidden = !!n;
       $('imagen-actual').textContent = n ? 'Dejá este campo vacío para mantener la foto actual.' : '';
       $('btn-guardar').textContent = n ? 'Guardar cambios' : 'Publicar';
-      $('aviso-rico').hidden = !n?.formatoRico;
       ($('enHome') as HTMLInputElement).checked = n ? n.enHome : true;
       for (const c of CAMPOS) ($(c) as HTMLInputElement).value = n ? n[c] : '';
+      for (const c of CUERPOS) editores[c].cargar(n ? n[c] : '');
       $('msg').textContent = '';
       $('form-wrap').hidden = false;
       $('form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -208,6 +216,13 @@ import '../../styles/admin.css';
         $('msg').className = 'anun-perfil-msg error';
         return;
       }
+      const texto = new DOMParser().parseFromString(editores.cuerpo.leer(), 'text/html').body;
+      if ((!editandoId || editores.cuerpo.cambiado()) && !texto.textContent?.trim() && !texto.querySelector('img, iframe, video, table')) {
+        $('msg').textContent = 'Falta el texto de la noticia.';
+        $('msg').className = 'anun-perfil-msg error';
+        editores.cuerpo.enfocar();
+        return;
+      }
       const btn = $('btn-guardar') as HTMLButtonElement;
       btn.disabled = true;
       $('msg').textContent = editandoId ? 'Guardando…' : 'Publicando…';
@@ -216,6 +231,8 @@ import '../../styles/admin.css';
       const datos = new FormData();
       if (imagenParaSubir) datos.set('imagen', imagenParaSubir, 'foto.jpg');
       for (const c of CAMPOS) datos.set(c, ($(c) as HTMLInputElement).value);
+      // Al editar, un texto que no se tocó no se manda: queda en la base exactamente como estaba.
+      for (const c of CUERPOS) if (!editandoId || editores[c].cambiado()) datos.set(c, editores[c].leer());
       datos.set('enHome', ($('enHome') as HTMLInputElement).checked ? '1' : '0');
 
       try {

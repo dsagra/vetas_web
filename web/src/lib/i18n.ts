@@ -998,6 +998,12 @@ export const ABOUT_BASE: Record<Lang, string> = {
   br: '/br/quem-somos',
 };
 
+export const MEDIAKIT_BASE: Record<Lang, string> = {
+  es: '/media-kit',
+  en: '/en/media-kit',
+  br: '/br/media-kit',
+};
+
 export const VETAS_IA_BASE: Record<Lang, string> = {
   es: '/vetas-ia',
   en: '/en/vetas-ai',

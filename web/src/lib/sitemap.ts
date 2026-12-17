@@ -3,7 +3,7 @@
  * más las páginas que todavía son CGI. Cada idioma es una URL propia, enlazada con las otras por hreflang.
  */
 import { getEmpresas, getGuiaArbol, getNoticias, getRevistas, type NoticiaResumen } from './api';
-import { COMPANY_BASE, FAIRS_BASE, GUIA_BASE, HOME_BASE, MAGAZINE_BASE, NEWS_BASE, REVISTAS_ANTERIORES_BASE, type Lang } from './i18n';
+import { COMPANY_BASE, FAIRS_BASE, GUIA_BASE, MEDIAKIT_BASE, HOME_BASE, MAGAZINE_BASE, NEWS_BASE, REVISTAS_ANTERIORES_BASE, type Lang } from './i18n';
 import { guiaCategoriaUrl, noticiaUrl, slugify } from './urls';
 
 const SITE = 'https://www.vetas.com';
@@ -74,6 +74,8 @@ async function construir(): Promise<string> {
   for (const pagina of ['contacto', 'quienes-somos']) {
     grupos.push({ urls: porIdioma((l) => `${SITE}/${pagina}.cgi?i=${l}`) });
   }
+
+  grupos.push({ urls: porIdioma((l) => SITE + MEDIAKIT_BASE[l]) });
 
   // La guía es opcional por el mismo motivo: si la API todavía no responde, el resto se genera igual.
   // El nombre de cada categoría (y por lo tanto su slug) cambia por idioma, así que se piden los 3 árboles

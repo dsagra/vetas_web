@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
 import { verificarLogin, establecerPassword, firmarSesion } from '../services/anunciantes-auth.service';
@@ -15,6 +15,15 @@ const COOKIE_OPTS = {
   sameSite: 'lax' as const,
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días, igual que la duración del token
   path: '/',
+};
+
+/** Las estadísticas del panel (resumen, banners, orígenes, serie, historial) las ve solo un administrador
+ *  (entrando como el cliente desde /vetas-admin): el cliente no las ve. Se corta acá y no solo en la pantalla,
+ *  porque ocultar el menú no impide que alguien pida la API directo. */
+export const soloAdministrador = async (req: Request, res: Response, next: NextFunction) => {
+  const admin = await sesionAdminVigente(req.cookies?.[COOKIE_ADMIN]).catch(() => null);
+  if (!admin) return res.status(403).json(errorResponse('Las estadísticas solo las ve el administrador'));
+  next();
 };
 
 /** POST /api/anunciantes/login { email, password } */
@@ -117,6 +126,7 @@ export const resumen = async (req: Request, res: Response) => {
           + (SELECT COUNT(*) FROM ANALYTICS_CLIENT_ACTIONS WHERE client_id = :client_id ${dateFilter} AND action_type = 'website')
         ) as total_website_clicks,
         (SELECT COUNT(*) FROM ANALYTICS_CLIENT_ACTIONS WHERE client_id = :client_id ${dateFilter} AND action_type = 'whatsapp') as total_whatsapp_clicks,
+        (SELECT COUNT(*) FROM ANALYTICS_CLIENT_ACTIONS WHERE client_id = :client_id ${dateFilter} AND action_type IN ('email', 'phone', 'other')) as total_contact_clicks,
         (
           (SELECT COALESCE(SUM(FACEBOOK), 0) FROM CONTA_CLIENTES WHERE ID_CLIENTE = :client_id ${whereViejo}
             AND FECHA < COALESCE((SELECT MIN(DATE(timestamp)) FROM ANALYTICS_CLIENT_ACTIONS WHERE client_id = :client_id AND action_type IN ('facebook', 'instagram', 'linkedin', 'twitter', 'youtube', 'tiktok')), '9999-12-31'))

@@ -5,7 +5,8 @@ import { conSubida as envolverSubida, uploadNoticia } from '../middlewares/uploa
 import { COOKIE_ADMIN } from '../middlewares/adminSesion';
 import { COOKIE_SESION } from '../middlewares/anuncianteAuth';
 import { verificarClaveAdmin, firmarSesionAdmin, iniciarSesionAdminConGoogle } from '../services/admin-auth.service';
-import { firmarSesion } from '../services/anunciantes-auth.service';
+import { firmarSesion, establecerPassword } from '../services/anunciantes-auth.service';
+import { randomInt } from 'crypto';
 import config from '../config/config';
 import { resumen as resumenVetasIa } from '../services/vetas-ia-analytics.service';
 import { clientIp } from '../utils/request';
@@ -116,12 +117,12 @@ export const estadisticas = async (req: Request, res: Response) => {
   }
 };
 
-/** GET /api/admin/panel/anunciantes?q=&page=1 */
+/** GET /api/admin/panel/anunciantes?q=&activos=1&page=1 */
 export const anunciantes = async (req: Request, res: Response) => {
   try {
     const limit = 25;
     const page = entero(req.query.page, 1, 1, 10_000);
-    const r = await listarAnunciantes(String(req.query.q ?? ''), limit, (page - 1) * limit);
+    const r = await listarAnunciantes(String(req.query.q ?? ''), req.query.activos === '1', limit, (page - 1) * limit);
     res.json(successResponse({ ...r, page, limit }));
   } catch (error) {
     fallo(res, error, 'No se pudieron obtener los anunciantes');
@@ -142,6 +143,27 @@ export const entrarComoAnunciante = async (req: Request, res: Response) => {
     res.json(successResponse(anunciante));
   } catch (error) {
     fallo(res, error, 'No se pudo entrar al panel del anunciante');
+  }
+};
+
+// Sin 0/O, 1/l/I: la contraseña se lee y se pasa por mail o WhatsApp, y esos caracteres se confunden.
+const LETRAS_CLAVE = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** POST /api/admin/panel/anunciantes/:id/password — genera una contraseña nueva para el panel de ese cliente
+ *  (reemplaza la anterior si ya tenía) y la devuelve UNA sola vez: en la base queda solo el hash. */
+export const generarClaveAnunciante = async (req: Request, res: Response) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(400).json(errorResponse('Id inválido'));
+  try {
+    const anunciante = await anunciantePorId(id);
+    if (!anunciante) return res.status(404).json(errorResponse('No existe ese anunciante'));
+    const password = Array.from({ length: 12 }, () => LETRAS_CLAVE[randomInt(LETRAS_CLAVE.length)]).join('');
+    await establecerPassword(id, password);
+    // Nunca se registra la contraseña, solo que se generó.
+    console.log(`[admin-panel] contraseña nueva para el anunciante #${id} desde ${clientIp(req)}`);
+    res.json(successResponse({ id, password }));
+  } catch (error) {
+    fallo(res, error, 'No se pudo generar la contraseña');
   }
 };
 

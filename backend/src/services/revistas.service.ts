@@ -4,7 +4,7 @@ import path from 'path';
 import { QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
 import config from '../config/config';
-import { cached } from '../utils/cache';
+import { cached, invalidar } from '../utils/cache';
 import { Lang, PaginaRevista, Revista, RevistaResumen, Variante, Zona, FiltrosEdiciones, ResultadoEdicionesAnteriores } from '../types/revistas.types';
 
 const META_TTL = 30 * 60_000;
@@ -112,13 +112,31 @@ const enLote = async <T, R>(items: T[], tamano: number, fn: (x: T) => Promise<R>
   return out;
 };
 
-export const urlImagen = (id: number, n: number, v: Variante) => `/api/revistas/${id}/paginas/${n}/${v}.webp`;
+/** Fecha del JPG original (en segundos) para versionar la URL: al reemplazar el JPG cambia la URL y se saltea la caché del navegador. */
+const versionOriginal = (id: number, n: number): string => {
+  if (!config.revistas.dir) return '';
+  try {
+    return `?v=${Math.floor(fs.statSync(path.join(config.revistas.dir, String(id), `${n}g.jpg`)).mtimeMs / 1000)}`;
+  } catch {
+    return '';
+  }
+};
+
+export const urlImagen = (id: number, n: number, v: Variante) => `/api/revistas/${id}/paginas/${n}/${v}.webp${versionOriginal(id, n)}`;
 
 const enlaceCliente = (idCliente: number, nombre: string, lang: Lang) =>
   `${config.media.baseUrl}/empresa.cgi?c=REVISTA_CLICKS&i=${lang}&utm_source=web&utm_medium=revista&utm_campaign=${encodeURIComponent(nombre)}&cliente=${idCliente}`;
 
-export const obtenerRevista = (id: number, lang: Lang): Promise<Revista | null> =>
-  cached(`revista:${id}:${lang}`, META_TTL, async () => {
+export const obtenerRevista = async (id: number, lang: Lang): Promise<Revista | null> => {
+  const clave = `revista:${id}:${lang}`;
+  const revista = await cargarRevista(id, lang, clave);
+  // Una edición todavía sin páginas cargadas no se cachea: si no, queda en 404 hasta que venza el TTL
+  if (!revista) invalidar(clave);
+  return revista;
+};
+
+const cargarRevista = (id: number, lang: Lang, clave: string): Promise<Revista | null> =>
+  cached(clave, META_TTL, async () => {
     const mesCol = { es: 'MES', en: 'MES_EN', br: 'MES_BR' }[lang];
     const [cfg] = await sequelize.query<ConfigRow>(
       `SELECT PAGINAS, INDICE, PDF, ${mesCol} AS MES_L, MES FROM REVISTAS_CONFIG WHERE REVISTA = :id LIMIT 1`,
@@ -445,10 +463,20 @@ export const estadoImagenes = async () => {
 
 const enCurso = new Map<string, Promise<string>>();
 
+/** Con REVISTAS_DIR, un JPG reemplazado después de generar el WebP obliga a regenerarlo (por HTTP no hay forma barata de saberlo). */
+const originalMasNuevo = (id: number, n: number, destino: string): boolean => {
+  if (!config.revistas.dir) return false;
+  try {
+    return fs.statSync(path.join(config.revistas.dir, String(id), `${n}g.jpg`)).mtimeMs > fs.statSync(destino).mtimeMs;
+  } catch {
+    return false;
+  }
+};
+
 /** Devuelve la ruta del WebP de la variante pedida, generándolo a partir de la imagen original si hace falta. */
 export const imagenPagina = async (id: number, n: number, v: Variante): Promise<string> => {
   const destino = rutaCache(id, n, v);
-  if (fs.existsSync(destino)) return destino;
+  if (fs.existsSync(destino) && !originalMasNuevo(id, n, destino)) return destino;
   const clave = `${id}/${n}/${v}`;
   const previa = enCurso.get(clave);
   if (previa) return previa;

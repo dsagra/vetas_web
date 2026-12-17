@@ -53,7 +53,9 @@ import '../../styles/admin.css';
         <div class="admin-nav-seccion"><h2 style="margin:0">Anunciantes</h2><span class="anun-perfil-intro" id="anun-total"></span></div>
         <div class="admin-tools">
           <input type="search" id="buscar" placeholder="Buscar por empresa, email o número de cliente…" />
+          <label><input type="checkbox" id="solo-activos" /> Solo activos</label>
         </div>
+        <div id="clave-nueva" class="anun-inactivo-banner" hidden role="status"></div>
         <div id="lista-anunciantes" class="admin-tabla-scroll"></div>
         <div class="admin-pag">
           <button type="button" id="pag-ant" class="anun-btn-secundario">← Anterior</button>
@@ -193,7 +195,7 @@ import '../../styles/admin.css';
         metrica('Sesiones de visitantes', numero(s.periodo.sesiones)),
         metrica('Páginas vistas', numero(s.periodo.paginasVistas)),
         metrica('Visitas a fichas', numero(s.periodo.visitasFichas)),
-        metrica('Clics a anunciantes (web, redes, WhatsApp)', numero(s.periodo.clicsAFichas)),
+        metrica('Clics a anunciantes (web, redes, WhatsApp, email, teléfono)', numero(s.periodo.clicsAFichas)),
         metrica('Impresiones de banner', numero(s.periodo.impresionesBanner)),
         metrica('Clics en banner', numero(s.periodo.clicsBanner)),
         metrica('Lecturas de noticias', numero(s.periodo.vistasNoticias)),
@@ -206,7 +208,7 @@ import '../../styles/admin.css';
       dibujarGrafico(s.serie);
       $('top-anunciantes').innerHTML = tablaTop(
         s.topAnunciantes.map((a) => [`<a href="#" data-entrar="${a.id}">${escapar(a.empresa)}</a>`, numero(a.visitas), numero(a.clics)]),
-        ['Empresa', 'Visitas', 'Clics']
+        ['Empresa', 'Visitas', 'Clics (todos)']
       );
       $('top-noticias').innerHTML = tablaTop(
         s.topNoticias.map((n) => [`<a href="https://www.vetas.com/noticias/${n.id}" target="_blank" rel="noopener">${escapar(n.titulo)}</a>`, numero(n.vistas)]),
@@ -216,7 +218,8 @@ import '../../styles/admin.css';
     }
 
     async function cargarAnunciantes() {
-      const r = await pedir<Lista>(`/api/admin/panel/anunciantes?page=${pagina}&q=${encodeURIComponent(busqueda)}`);
+      const activos = ($('solo-activos') as HTMLInputElement).checked ? 1 : 0;
+      const r = await pedir<Lista>(`/api/admin/panel/anunciantes?page=${pagina}&q=${encodeURIComponent(busqueda)}&activos=${activos}`);
       if (!r) return;
       const paginas = Math.max(1, Math.ceil(r.total / r.limit));
       $('anun-total').textContent = `${numero(r.total)} resultado${r.total === 1 ? '' : 's'}`;
@@ -225,11 +228,15 @@ import '../../styles/admin.css';
       ($('pag-sig') as HTMLButtonElement).disabled = r.page >= paginas;
       $('lista-anunciantes').innerHTML = r.items.length === 0
         ? '<p class="anun-vacio">No hay anunciantes que coincidan.</p>'
-        : `<table class="anun-tabla"><thead><tr><th>#</th><th>Empresa</th><th>Email</th><th>País</th><th>Estado</th><th></th></tr></thead><tbody>
+        : `<table class="anun-tabla"><thead><tr><th>#</th><th>Empresa</th><th>Email</th><th>País</th><th>Estado</th><th>Panel</th><th></th></tr></thead><tbody>
           ${r.items.map((a) => `<tr>
             <td>${a.id}</td><td>${escapar(a.empresa)}</td><td>${escapar(a.email)}</td><td>${escapar(a.pais)}</td>
             <td><span class="admin-etiqueta ${a.activo ? '' : 'off'}">${a.activo ? 'Activo' : 'Inactivo'}</span></td>
-            <td><div class="admin-tabla-acciones"><button type="button" data-entrar="${a.id}">Entrar al panel</button></div></td>
+            <td><span class="admin-etiqueta ${a.tienePanel ? '' : 'off'}">${a.tienePanel ? 'Con contraseña' : 'Sin contraseña'}</span></td>
+            <td><div class="admin-tabla-acciones">
+              <button type="button" data-entrar="${a.id}">Entrar al panel</button>
+              <button type="button" data-clave="${a.id}" data-tiene="${a.tienePanel ? 1 : 0}" data-empresa="${escapar(a.empresa)}" data-email="${escapar(a.email)}">${a.tienePanel ? 'Nueva contraseña' : 'Crear contraseña'}</button>
+            </div></td>
           </tr>`).join('')}</tbody></table>`;
     }
 
@@ -239,7 +246,49 @@ import '../../styles/admin.css';
       else alert('No se pudo entrar al panel de ese anunciante.');
     }
 
+    async function generarClave(btn: HTMLElement) {
+      const { clave: id, tiene, empresa = '', email = '' } = btn.dataset;
+      if (!email) {
+        alert('Ese cliente no tiene email cargado: el email es su usuario para entrar. Cargalo primero.');
+        return;
+      }
+      if (tiene === '1' && !confirm(`${empresa} ya tiene contraseña. Si generás una nueva, la anterior deja de funcionar. ¿Continuar?`)) return;
+      const res = await fetch(`/api/admin/panel/anunciantes/${id}/password`, { method: 'POST' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.data?.password) {
+        alert(json?.message || 'No se pudo generar la contraseña.');
+        return;
+      }
+      const caja = $('clave-nueva');
+      // textContent y no innerHTML: el nombre y el email vienen de la base.
+      caja.textContent = '';
+      const t = document.createElement('div');
+      t.textContent = `Acceso de ${empresa}. Se muestra una sola vez: copialo ahora y pasaselo al cliente.`;
+      const datos = document.createElement('div');
+      datos.style.cssText = 'margin-top:8px;font-family:monospace;font-size:1.05rem';
+      datos.textContent = `Usuario: ${email}   Contraseña: ${json.data.password}`;
+      const copiar = document.createElement('button');
+      copiar.type = 'button';
+      copiar.className = 'anun-btn-secundario';
+      copiar.style.marginTop = '8px';
+      copiar.textContent = 'Copiar usuario y contraseña';
+      copiar.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(`Usuario: ${email}\nContraseña: ${json.data.password}\nIngresá en https://www.vetas.com/anunciantes/ingresar`);
+        copiar.textContent = 'Copiado';
+      });
+      caja.append(t, datos, copiar);
+      caja.hidden = false;
+      caja.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      cargarAnunciantes();
+    }
+
     document.addEventListener('click', (e) => {
+      const clave = (e.target as HTMLElement).closest<HTMLElement>('[data-clave]');
+      if (clave) {
+        e.preventDefault();
+        generarClave(clave);
+        return;
+      }
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-entrar]');
       if (!el) return;
       e.preventDefault();
@@ -263,6 +312,7 @@ import '../../styles/admin.css';
         cargarAnunciantes();
       }, 300);
     });
+    $('solo-activos').addEventListener('change', () => { pagina = 1; cargarAnunciantes(); });
     $('pag-ant').addEventListener('click', () => { pagina--; cargarAnunciantes(); });
     $('pag-sig').addEventListener('click', () => { pagina++; cargarAnunciantes(); });
 

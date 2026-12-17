@@ -18,7 +18,18 @@
 }
 .anun-topbar-nav a:hover { opacity: 1; }
 .anun-topbar-nav a[aria-current="page"] { opacity: 1; border-bottom-color: #fff; }
-@media (max-width: 560px) { .anun-topbar-nav { gap: 12px; } .anun-topbar-nav a { font-size: 0.82rem; } }
+/* Celular: con 7 enlaces ya no entran al lado del logo. El menú pasa a su propia fila, a todo el ancho, y se
+   desliza hacia el costado (sin saltar a otra línea ni apretar el texto). El scroll es táctil; la barra se oculta. */
+@media (max-width: 760px) {
+  .anun-topbar { flex-wrap: wrap; padding: 12px 16px 0; gap: 10px 12px; }
+  .anun-topbar-nav {
+    order: 3; flex: 0 0 100%; margin: 0 -16px; padding: 0 16px; gap: 22px;
+    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.3);
+  }
+  .anun-topbar-nav::-webkit-scrollbar { display: none; }
+  .anun-topbar-nav a { flex: none; white-space: nowrap; font-size: 0.9rem; padding: 12px 0 10px; border-bottom-width: 3px; }
+}
 
 /* Aviso de "ficha no activa": tiene que notarse fuerte, así que va en rojo sólido justo debajo del topbar
    verde, no como un detalle más. .anun-inactivo-banner[hidden] gana por especificidad de selector, sin
