@@ -42,19 +42,19 @@ jobs:
 
       - name: Compilar web
         working-directory: web
-        env:
+        run: |
           # El id de Google queda grabado en las páginas al compilar (por eso el login con Google se rompió cuando
           # el build pasó de la Mac a GitHub). No es secreto: es público por diseño, va en el HTML.
-          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
-        run: |
-          test -n "$GOOGLE_CLIENT_ID" || { echo "::error::Falta la variable GOOGLE_CLIENT_ID: sin ella desaparece el login con Google"; exit 1; }
-          # Astro toma este valor del archivo .env al compilar (no de la variable de entorno): se crea acá,
-          # solo dentro del runner de GitHub. El .env real de la Mac nunca se sube.
-          printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID" > .env
+          # Astro lo toma de web/.env: se crea acá, solo dentro del runner de GitHub (el .env de la Mac nunca se
+          # sube). Importante: NO ponerlo como variable de entorno del paso; si está en el entorno, Astro lo deja
+          # para leerlo en el servidor y no lo graba en el build.
+          ID='${{ vars.GOOGLE_CLIENT_ID }}'
+          test -n "$ID" || { echo "::error::Falta la variable GOOGLE_CLIENT_ID: sin ella desaparece el login con Google"; exit 1; }
+          printf 'GOOGLE_CLIENT_ID=%s\n' "$ID" > .env
           npm ci
           npm run build
           # Comprobación: el id tiene que haber quedado dentro del build.
-          grep -rlq "$GOOGLE_CLIENT_ID" dist/server || { echo "::error::El id de Google no quedó en el build"; exit 1; }
+          grep -rlq "$ID" dist/server || { echo "::error::El id de Google no quedó en el build"; exit 1; }
 
       - name: Instalar lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
