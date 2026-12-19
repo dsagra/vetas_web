@@ -42,9 +42,16 @@ jobs:
 
       - name: Compilar web
         working-directory: web
+        env:
+          # El id de Google queda grabado en las páginas al compilar (por eso el login con Google se rompió cuando
+          # el build pasó de la Mac a GitHub). No es secreto: es público por diseño, va en el HTML.
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: |
+          test -n "$GOOGLE_CLIENT_ID" || { echo "::error::Falta la variable GOOGLE_CLIENT_ID: sin ella desaparece el login con Google"; exit 1; }
           npm ci
           npm run build
+          # Comprobación: el id tiene que haber quedado dentro del build.
+          grep -rlq "$GOOGLE_CLIENT_ID" dist/server || { echo "::error::El id de Google no quedó en el build"; exit 1; }
 
       - name: Instalar lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
