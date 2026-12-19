@@ -48,6 +48,9 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: |
           test -n "$GOOGLE_CLIENT_ID" || { echo "::error::Falta la variable GOOGLE_CLIENT_ID: sin ella desaparece el login con Google"; exit 1; }
+          # Astro toma este valor del archivo .env al compilar (no de la variable de entorno): se crea acá,
+          # solo dentro del runner de GitHub. El .env real de la Mac nunca se sube.
+          printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID" > .env
           npm ci
           npm run build
           # Comprobación: el id tiene que haber quedado dentro del build.
