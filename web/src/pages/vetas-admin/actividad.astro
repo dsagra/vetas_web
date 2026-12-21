@@ -1,0 +1,104 @@
+---
+import Base from '../../layouts/Base.astro';
+import AdminTopbar from '../../components/AdminTopbar.astro';
+import '../../styles/anunciantes.css';
+import '../../styles/admin.css';
+---
+<Base lang="es" title="Actividad de anunciantes" canonicalPath="/vetas-admin/actividad" section="none" noindex chrome={false}>
+  <AdminTopbar activo="actividad" />
+  <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
+    <div id="cargando" class="anun-cargando">Cargando…</div>
+
+    <div id="contenido" hidden>
+      <div class="anun-panel-head">
+        <div>
+          <h1 class="anun-title">Actividad de anunciantes</h1>
+          <p class="anun-subtitle">Los cambios que hacen los clientes en su panel: datos de contacto, logo, productos, noticias, videos, rubros y banners.</p>
+        </div>
+      </div>
+
+      <div class="admin-tools">
+        <input type="search" id="buscar" placeholder="Buscar por empresa o texto…" />
+        <label><input type="checkbox" id="con-admin" /> Incluir lo hecho por administradores</label>
+        <span class="anun-perfil-intro" id="total"></span>
+      </div>
+      <p id="filtro-cliente" class="anun-perfil-intro" hidden></p>
+      <div id="lista" class="admin-tabla-scroll"></div>
+      <div class="admin-pag">
+        <button type="button" id="pag-ant" class="anun-btn-secundario">← Anterior</button>
+        <span id="pag-info"></span>
+        <button type="button" id="pag-sig" class="anun-btn-secundario">Siguiente →</button>
+      </div>
+    </div>
+
+    <div id="error" class="anun-error-pagina" hidden><p>No pudimos cargar la actividad. Probá recargar la página en un momento.</p></div>
+  </div>
+
+  <script>
+    interface Cambio { campo: string; antes: string; despues: string }
+    interface Fila { id: number; clientId: number; empresa: string; accion: string; descripcion: string; cambios: Cambio[]; porAdmin: boolean; fecha: string }
+    interface Lista { items: Fila[]; total: number; page: number; limit: number }
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+    let pagina = 1;
+    let busqueda = '';
+    let cliente = Number(new URLSearchParams(location.search).get('cliente')) || 0;
+
+    const cambiosHtml = (cs: Cambio[]) => cs.length === 0 ? '' :
+      `<ul class="admin-cambios">${cs.map((c) =>
+        `<li><strong>${escapar(c.campo)}:</strong> <del>${escapar(c.antes) || '(vacío)'}</del> → <ins>${escapar(c.despues) || '(vacío)'}</ins></li>`).join('')}</ul>`;
+
+    async function cargar() {
+      const qs = `page=${pagina}&q=${encodeURIComponent(busqueda)}&admin=${($('con-admin') as HTMLInputElement).checked ? 1 : 0}${cliente ? `&cliente=${cliente}` : ''}`;
+      const res = await fetch(`/api/admin/panel/actividad?${qs}`);
+      if (res.status === 401) { window.location.href = '/vetas-admin/ingresar'; return; }
+      if (!res.ok) throw new Error('sin datos');
+      const r = (await res.json()).data as Lista;
+      const paginas = Math.max(1, Math.ceil(r.total / r.limit));
+      $('total').textContent = `${r.total.toLocaleString('es-AR')} registro${r.total === 1 ? '' : 's'}`;
+      $('pag-info').textContent = `Página ${r.page} de ${paginas}`;
+      ($('pag-ant') as HTMLButtonElement).disabled = r.page <= 1;
+      ($('pag-sig') as HTMLButtonElement).disabled = r.page >= paginas;
+      const f = $('filtro-cliente');
+      f.hidden = !cliente;
+      if (cliente) f.innerHTML = `Mostrando solo el anunciante #${cliente}. <a href="#" id="quitar-filtro">Ver todos</a>`;
+      $('lista').innerHTML = r.items.length === 0
+        ? '<p class="anun-vacio">Todavía no hay actividad registrada.</p>'
+        : `<table class="anun-tabla"><thead><tr><th>Fecha</th><th>Empresa</th><th>Qué hizo</th></tr></thead><tbody>
+          ${r.items.map((a) => `<tr>
+            <td>${escapar(a.fecha)}</td>
+            <td><a href="#" data-cliente="${a.clientId}">${escapar(a.empresa)}</a></td>
+            <td>${escapar(a.descripcion)}${a.porAdmin ? ' <span class="admin-etiqueta aviso">Admin</span>' : ''}${cambiosHtml(a.cambios)}</td>
+          </tr>`).join('')}</tbody></table>`;
+    }
+
+    document.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const a = t.closest<HTMLElement>('a[data-cliente]');
+      if (a) { e.preventDefault(); cliente = Number(a.dataset.cliente); pagina = 1; cargar(); }
+      if (t.id === 'quitar-filtro') { e.preventDefault(); cliente = 0; pagina = 1; cargar(); }
+    });
+
+    let temporizador: number | undefined;
+    $('buscar').addEventListener('input', (e) => {
+      clearTimeout(temporizador);
+      temporizador = window.setTimeout(() => { busqueda = (e.target as HTMLInputElement).value.trim(); pagina = 1; cargar(); }, 300);
+    });
+    $('con-admin').addEventListener('change', () => { pagina = 1; cargar(); });
+    $('pag-ant').addEventListener('click', () => { pagina--; cargar(); });
+    $('pag-sig').addEventListener('click', () => { pagina++; cargar(); });
+
+    (async () => {
+      const me = await fetch('/api/admin/panel/me');
+      if (!me.ok) { window.location.href = '/vetas-admin/ingresar'; return; }
+      await cargar();
+      $('cargando').hidden = true;
+      $('contenido').hidden = false;
+    })().catch(() => {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+    });
+  </script>
+</Base>

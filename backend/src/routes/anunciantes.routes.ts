@@ -6,6 +6,7 @@ import { rubrosGuia, guardarRubrosGuia } from '../controllers/anunciante-rubros.
 import { videos, crear as crearVideo, actualizar as actualizarVideo, eliminar as eliminarVideo } from '../controllers/anunciante-videos.controller';
 import { conSubidaBanner, misBanners, subirBanner, borrarBanner } from '../controllers/anunciante-banners.controller';
 import { requireAnunciante } from '../middlewares/anuncianteAuth';
+import { registrarActividadAnunciante } from '../middlewares/anuncianteActividad';
 import { requireAdminKey } from '../middlewares/adminAuth';
 
 const router = Router();
@@ -22,6 +23,8 @@ router.get('/origenes', requireAnunciante, soloAdministrador, origenes);
 router.get('/serie-diaria', requireAnunciante, soloAdministrador, serieDiaria);
 router.get('/historial', requireAnunciante, soloAdministrador, historialTotal);
 router.get('/perfil', requireAnunciante, obtenerPerfilEditable);
+// Todo POST que modifica la ficha queda anotado en ANUNCIANTES_ACTIVIDAD (lo ve el admin en /vetas-admin/actividad).
+router.post(/^\/(perfil|logo|productos|noticias|rubros-guia|videos|mis-banners)(\/|$)/, requireAnunciante, registrarActividadAnunciante);
 // POST y no PUT: el .htaccess de la raíz tiene una regla vieja de FrontPage que bloquea PUT/DELETE
 // en todo el sitio a nivel de Apache (<Limit PUT DELETE> deny from all) — nunca llegaría a esta ruta.
 router.post('/perfil', requireAnunciante, actualizarPerfil);

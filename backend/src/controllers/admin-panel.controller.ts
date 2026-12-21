@@ -26,6 +26,7 @@ import {
   ValidacionAdmin,
   DatosNoticiaAdmin,
 } from '../services/admin-panel.service';
+import { listarActividad } from '../services/anunciante-actividad.service';
 
 export const conSubidaNoticia = envolverSubida(uploadNoticia);
 
@@ -126,6 +127,19 @@ export const anunciantes = async (req: Request, res: Response) => {
     res.json(successResponse({ ...r, page, limit }));
   } catch (error) {
     fallo(res, error, 'No se pudieron obtener los anunciantes');
+  }
+};
+
+/** GET /api/admin/panel/actividad?q=&cliente=&admin=1&page= — lo que hicieron los anunciantes en su panel. */
+export const actividad = async (req: Request, res: Response) => {
+  try {
+    const limit = 50;
+    const page = entero(req.query.page, 1, 1, 10_000);
+    const cliente = entero(req.query.cliente, 0, 0, 2_000_000_000) || null;
+    const r = await listarActividad(String(req.query.q ?? '').trim().slice(0, 100), cliente, req.query.admin === '1', limit, (page - 1) * limit);
+    res.json(successResponse({ ...r, page, limit }));
+  } catch (error) {
+    fallo(res, error, 'No se pudo obtener la actividad');
   }
 };
 
