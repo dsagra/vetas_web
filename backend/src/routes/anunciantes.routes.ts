@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, logout, me, resumen, banners, origenes, serieDiaria, historialTotal, soloAdministrador, obtenerPerfilEditable, actualizarPerfil, subirLogo, asignarPassword } from '../controllers/anunciantes.controller';
+import { login, logout, me, resumen, banners, origenes, serieDiaria, historialTotal, soloAdministrador, obtenerPerfilEditable, actualizarPerfil, subirLogo, asignarPassword, cambiarPassword } from '../controllers/anunciantes.controller';
 import { conSubida, conSubidaLogo, rubros, productos, crear, actualizar, eliminar, mover } from '../controllers/anunciante-productos.controller';
 import { conSubidaNoticia, noticias, crear as crearNoticia, actualizar as actualizarNoticia, eliminar as eliminarNoticia } from '../controllers/anunciante-noticias.controller';
 import { rubrosGuia, guardarRubrosGuia } from '../controllers/anunciante-rubros.controller';
@@ -24,10 +24,11 @@ router.get('/serie-diaria', requireAnunciante, soloAdministrador, serieDiaria);
 router.get('/historial', requireAnunciante, soloAdministrador, historialTotal);
 router.get('/perfil', requireAnunciante, obtenerPerfilEditable);
 // Todo POST que modifica la ficha queda anotado en ANUNCIANTES_ACTIVIDAD (lo ve el admin en /vetas-admin/actividad).
-router.post(/^\/(perfil|logo|productos|noticias|rubros-guia|videos|mis-banners)(\/|$)/, requireAnunciante, registrarActividadAnunciante);
+router.post(/^\/(perfil|password|logo|productos|noticias|rubros-guia|videos|mis-banners)(\/|$)/, requireAnunciante, registrarActividadAnunciante);
 // POST y no PUT: el .htaccess de la raíz tiene una regla vieja de FrontPage que bloquea PUT/DELETE
 // en todo el sitio a nivel de Apache (<Limit PUT DELETE> deny from all) — nunca llegaría a esta ruta.
 router.post('/perfil', requireAnunciante, actualizarPerfil);
+router.post('/password', requireAnunciante, cambiarPassword);
 router.post('/logo', requireAnunciante, conSubidaLogo, subirLogo);
 
 // "Mis productos": fotos de producto de la ficha (no las del slider de portada ni el logo, ver el

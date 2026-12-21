@@ -148,6 +148,29 @@ import '../../styles/anunciantes.css';
           <span id="msg" class="anun-perfil-msg" role="status"></span>
         </div>
       </form>
+
+      <form id="form-pass" class="anun-perfil-grupo" autocomplete="off">
+        <h2>Cambiar contraseña</h2>
+        <p class="anun-perfil-intro" id="pass-aviso">Usá al menos 8 caracteres. Vas a seguir con la sesión iniciada.</p>
+        <div class="anun-perfil-grid">
+          <div class="anun-perfil-campo">
+            <label for="pass-actual">Contraseña actual</label>
+            <input type="password" id="pass-actual" autocomplete="current-password" required />
+          </div>
+          <div class="anun-perfil-campo">
+            <label for="pass-nueva">Contraseña nueva</label>
+            <input type="password" id="pass-nueva" autocomplete="new-password" minlength="8" required />
+          </div>
+          <div class="anun-perfil-campo">
+            <label for="pass-repetir">Repetir contraseña nueva</label>
+            <input type="password" id="pass-repetir" autocomplete="new-password" minlength="8" required />
+          </div>
+        </div>
+        <div class="anun-perfil-acciones">
+          <button type="submit" id="btn-pass" class="anun-perfil-guardar">Cambiar contraseña</button>
+          <span id="pass-msg" class="anun-perfil-msg" role="status"></span>
+        </div>
+      </form>
     </div>
 
     <div id="error" class="anun-error-pagina" hidden>
@@ -175,15 +198,45 @@ import '../../styles/anunciantes.css';
       return json.data as T;
     };
 
+    $('form-pass').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pm = $('pass-msg');
+      const actual = ($('pass-actual') as HTMLInputElement).value;
+      const nueva = ($('pass-nueva') as HTMLInputElement).value;
+      const repetir = ($('pass-repetir') as HTMLInputElement).value;
+      pm.className = 'anun-perfil-msg';
+      if (nueva.length < 8) { pm.textContent = 'La contraseña nueva debe tener al menos 8 caracteres.'; pm.className = 'anun-perfil-msg error'; return; }
+      if (nueva !== repetir) { pm.textContent = 'Las contraseñas nuevas no coinciden.'; pm.className = 'anun-perfil-msg error'; return; }
+      const b = $('btn-pass') as HTMLButtonElement;
+      b.disabled = true;
+      pm.textContent = 'Guardando…';
+      try {
+        const res = await fetch('/api/anunciantes/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actual, nueva }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) { pm.textContent = json.message || 'No se pudo cambiar la contraseña.'; pm.className = 'anun-perfil-msg error'; return; }
+        pm.textContent = 'Listo: tu contraseña fue cambiada.';
+        ($('form-pass') as HTMLFormElement).reset();
+      } catch {
+        pm.textContent = 'No se pudo guardar. Probá de nuevo.'; pm.className = 'anun-perfil-msg error';
+      } finally {
+        b.disabled = false;
+      }
+    });
+
     let clienteId: number | null = null;
 
     (async () => {
-      const me = await pedir<{ id: number; empresa: string }>('/api/anunciantes/me');
+      const me = await pedir<{ id: number; empresa: string; impersonando?: boolean }>('/api/anunciantes/me');
       if (!me) {
         window.location.href = '/anunciantes/ingresar';
         return;
       }
       clienteId = me.id;
+      if (me.impersonando) $('form-pass').hidden = true; // el admin no conoce la contraseña actual del cliente
       ($('logo-preview') as HTMLImageElement).src = `https://www.vetas.com/clientes/logos/${clienteId}.jpg`;
 
       const perfil = await pedir<Record<string, string | null>>('/api/anunciantes/perfil');

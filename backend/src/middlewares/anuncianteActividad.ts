@@ -47,6 +47,7 @@ const describir = (req: Request): { accion: string; texto: string } | null => {
   const ref = referencia(req);
   const n = id ? ` #${id}` : '';
   switch (recurso) {
+    case 'password': return { accion: 'password', texto: 'Cambió su contraseña' };
     case 'logo': return { accion: 'logo', texto: 'Cambió el logo' };
     case 'productos':
       if (!id) return { accion: 'producto', texto: hayArchivo(req) ? `Subió una foto/producto nuevo${ref}` : `Agregó un producto${ref}` };

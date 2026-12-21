@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
-import { verificarLogin, establecerPassword, firmarSesion } from '../services/anunciantes-auth.service';
+import { verificarLogin, establecerPassword, cambiarPasswordPropia, firmarSesion } from '../services/anunciantes-auth.service';
 import { COOKIE_SESION } from '../middlewares/anuncianteAuth';
 import { COOKIE_ADMIN } from '../middlewares/adminSesion';
 import { sesionAdminVigente } from '../services/admin-auth.service';
@@ -467,5 +467,36 @@ export const asignarPassword = async (req: Request, res: Response) => {
     res.json(successResponse(null, 'Contraseña asignada'));
   } catch (error) {
     res.status(400).json(errorResponse(error instanceof Error ? error.message : 'No se pudo asignar la contraseña'));
+  }
+};
+
+// Intentos fallidos al cambiar la contraseña, por cliente (en memoria): 5 fallos / 15 min.
+const fallosPassword = new Map<number, { n: number; hasta: number }>();
+
+/** POST /api/anunciantes/password { actual, nueva } — el cliente cambia su propia contraseña. */
+export const cambiarPassword = async (req: Request, res: Response) => {
+  const id = req.anunciante!.id;
+  const { actual, nueva } = req.body ?? {};
+  if (typeof actual !== 'string' || typeof nueva !== 'string' || !actual || !nueva) {
+    return res.status(400).json(errorResponse('Completá la contraseña actual y la nueva'));
+  }
+  if (await sesionAdminVigente(req.cookies?.[COOKIE_ADMIN]).catch(() => null)) {
+    return res.status(403).json(errorResponse('Estás entrando como administrador: la contraseña la cambia el cliente desde su cuenta, o la regenerás desde el panel de administración.'));
+  }
+  const previo = fallosPassword.get(id);
+  if (previo && previo.hasta > Date.now() && previo.n >= 5) {
+    return res.status(429).json(errorResponse('Demasiados intentos. Probá de nuevo en unos minutos.'));
+  }
+  try {
+    const r = await cambiarPasswordPropia(id, actual, nueva);
+    if (r === 'incorrecta') {
+      const v = previo && previo.hasta > Date.now() ? previo : { n: 0, hasta: Date.now() + 15 * 60_000 };
+      fallosPassword.set(id, { n: v.n + 1, hasta: v.hasta });
+      return res.status(400).json(errorResponse('La contraseña actual no es correcta'));
+    }
+    fallosPassword.delete(id);
+    res.json(successResponse(null, 'Contraseña cambiada'));
+  } catch (error) {
+    res.status(400).json(errorResponse(error instanceof Error ? error.message : 'No se pudo cambiar la contraseña'));
   }
 };

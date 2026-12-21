@@ -65,6 +65,18 @@ export const establecerPassword = async (clienteId: number, password: string): P
   return filas > 0;
 };
 
+/** El propio cliente cambia su contraseña: exige la actual. 'incorrecta' si no coincide (o si nunca tuvo una). */
+export const cambiarPasswordPropia = async (clienteId: number, actual: string, nueva: string): Promise<'ok' | 'incorrecta'> => {
+  if (!nueva || nueva.length < 8) throw new Error('La contraseña nueva debe tener al menos 8 caracteres');
+  const [fila] = await sequelize.query<{ PASSWORD_HASH: string | null }>('SELECT PASSWORD_HASH FROM USUARIOS WHERE ID = :id', {
+    replacements: { id: clienteId },
+    type: QueryTypes.SELECT,
+  });
+  if (!fila?.PASSWORD_HASH || !(await bcrypt.compare(actual, fila.PASSWORD_HASH))) return 'incorrecta';
+  await establecerPassword(clienteId, nueva);
+  return 'ok';
+};
+
 export const firmarSesion = (sesion: SesionAnunciante): string =>
   jwt.sign(sesion, secretoOMuere(), { expiresIn: SESION_DURACION });
 
