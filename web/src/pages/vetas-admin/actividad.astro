@@ -9,7 +9,7 @@ import '../../styles/admin.css';
   <div class="wrap anunciantes-wrap anun-panel-wrap admin-wrap">
     <div id="cargando" class="anun-cargando">Cargando…</div>
 
-    <div id="contenido" hidden>
+    <div id="actividad-contenido" hidden>
       <div class="anun-panel-head">
         <div>
           <h1 class="anun-title">Actividad de anunciantes</h1>
@@ -95,7 +95,7 @@ import '../../styles/admin.css';
       if (!me.ok) { window.location.href = '/vetas-admin/ingresar'; return; }
       await cargar();
       $('cargando').hidden = true;
-      $('contenido').hidden = false;
+      $('actividad-contenido').hidden = false;
     })().catch(() => {
       $('cargando').hidden = true;
       $('error').hidden = false;
